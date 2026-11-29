@@ -109,3 +109,37 @@ def test_caption_is_shown_with_the_message_it_names(tmp_path, style):
         assert (m.side == "right") == shot.caption.startswith("Your ")
     assert sum(len(m.captions) for m in res.messages) == len(matched)  # each caption once
     assert len(matched) >= 2                                  # the test has something to check
+
+
+def test_caption_difference_counts_characters_not_the_captions_other_parts():
+    from chat_capture_to_html.pipeline import caption_difference as diff
+    cap = "Message, Ich bringe die Unterlagen für die Prüfung mit., 9:41 AM"
+    assert diff("Ich bringe die Unterlagen für die Prüfung mit.", cap) == 0        # sender and time not compared
+    assert diff("Ich bringe die Unterlagen fur die Prufung mit.", cap) == 2        # two lost umlauts
+    assert diff("Ich bringe die\nUnterlagen  für die Prüfung mit.", cap) == 0      # line breaks and spacing
+    assert diff("Okay on my way", "Message, Okay 👍 on my way, 9:43 AM") == 0      # emoji left out
+
+
+@needs_ocr
+def test_ocr_text_is_compared_with_its_caption(tmp_path):
+    from chat_capture_to_html.pipeline import _attach_captions
+    from chat_capture_to_html.report import render
+    folder = make_fixture.make(tmp_path, "imessage", corrupt=False, captions=True, sidecar="both")
+    cap = load_capture(folder)
+    res = build_chat(cap, ENGINE)
+    matched = [m for m in res.messages if m.captions]
+    assert len(matched) >= 2 and all(set(m.caption_diff) == {i for i, _ in m.captions} for m in matched)
+    assert all(d <= 2 for m in matched for d in m.caption_diff.values())           # clean synthetic text
+    lines_before = {id(m): list(m.lines) for m in matched}
+    # the same messages, read slightly worse: the closing full stop read as a comma
+    # (the words, and so the match with the caption, stay the same)
+    for m in matched:
+        m.lines = m.lines[:-1] + [m.lines[-1].rstrip(".") + ","]
+        m.captions, m.caption_diff = [], {}
+    _attach_captions(res.messages, cap)
+    assert all(d >= 1 for m in matched for d in m.caption_diff.values())
+    assert all(m.lines != lines_before[id(m)] for m in matched)                    # the OCR text is kept as read
+    page = render(res, tmp_path / "r.html", "Me", "Them")
+    assert page.count("The OCR text differs from this caption in") == sum(len(m.captions) for m in matched)
+    assert f"{len(matched)} message(s) whose OCR text differs from their UFADE accessibility caption" in page
+    assert "agreement does not by itself show that the text is right" in page

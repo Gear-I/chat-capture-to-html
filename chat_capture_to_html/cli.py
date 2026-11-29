@@ -154,6 +154,9 @@ def main(argv: list[str] | None = None) -> int:
         n_cut = sum(1 for m in res.messages if m.kind == "bubble" and m.cut)
         if n_cut:
             say(f"  ! {n_cut} message(s) reach past the edge of every screenshot that shows them; marked in the report")
+        n_differ = sum(1 for m in res.messages if any(m.caption_diff.values()))
+        if n_differ:
+            say(f"  ! {n_differ} message(s) whose OCR text differs from their UFADE caption; marked in the report")
         n_doubt = sum(1 for m in res.messages if m.doubt)
         if n_doubt:
             say(f"  ! {n_doubt} message(s) found in fewer screenshots than show their place; marked in the report")

@@ -52,6 +52,7 @@ class Message:
     doubt: str = ""              # why this may not be a message (seen in fewer shots than show its spot)
     cut: str = ""                # "top", "bottom" or "top and bottom": that edge of the message is in no screenshot
     captions: list[tuple[int, str]] = field(default_factory=list)  # (shot, UFADE caption) whose text is this message's
+    caption_diff: dict[int, int] = field(default_factory=dict)  # shot -> characters the OCR text differs from that caption
 
     @property
     def text(self) -> str:
@@ -463,7 +464,34 @@ def _attach_captions(messages: list[Message], cap: Capture, need: float = 0.7, s
         good = sorted((s for s in scored if s[0] >= need and s[1] >= share), key=lambda s: (s[0], s[1]), reverse=True)
         if not good or (len(good) > 1 and good[0][0] - good[1][0] < 0.1 and good[0][1] - good[1][1] < 0.1):
             continue
-        good[0][2].captions.append((i, shot.caption))
+        msg = good[0][2]
+        msg.captions.append((i, shot.caption))
+        msg.caption_diff[i] = caption_difference(" ".join(msg.lines), shot.caption)
+
+
+# Emoji and the joiners and variation selectors between them: OCR does not read
+# them (README, Limits), so they are left out when OCR text and caption are compared.
+_EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F\u200D]")
+
+
+def caption_difference(text: str, caption: str) -> int:
+    """By how many characters the OCR ``text`` of a message differs from the
+    stretch of its UFADE ``caption`` that matches it best (the caption also
+    holds who it is from, the time and so on, which are not compared). It is
+    an edit distance: characters added, missing or different. Runs of spaces
+    and line breaks count as one space, and emoji are left out. Nothing is
+    changed: the OCR text stays as it was read."""
+    a = " ".join(_EMOJI.sub("", text).split())
+    b = " ".join(_EMOJI.sub("", caption).split())
+    if not a:
+        return 0
+    prev = [0] * (len(b) + 1)          # the match may start anywhere in the caption
+    for i, ca in enumerate(a, 1):
+        cur = [i] + [0] * len(b)
+        for j, cb in enumerate(b, 1):
+            cur[j] = min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb))
+        prev = cur
+    return min(prev)                   # and end anywhere
 
 
 def _shows_end(b: Bubble, side: str, img: np.ndarray, top: int, bg, reach: int = 80) -> bool:

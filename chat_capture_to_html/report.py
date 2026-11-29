@@ -120,6 +120,7 @@ def render(res: ChatResult, out_path: Path, me: str, them: str) -> str:
             + (f'<div class="foot doubtnote">&#9888; {e(_cut_note(m.cut))}</div>' if getattr(m, "cut", "") else "")
             + "".join(f'<div class="caption">UFADE accessibility caption with screenshot '
                       f'<a href="{e(hrefs[si])}" data-shot="{si}">#{si + 1}</a>: \u201c<bdi>{e(c)}</bdi>\u201d</div>'
+                      + _caption_check(getattr(m, "caption_diff", {}).get(si))
                       for si, c in getattr(m, "captions", []))
             + '</div>')
 
@@ -168,6 +169,10 @@ def render(res: ChatResult, out_path: Path, me: str, them: str) -> str:
     if n_cut:
         warn_items.append(f"{n_cut} message(s) reach past the edge of every screenshot that shows them; the part "
                           "beyond that edge was not captured, and they are marked.")
+    n_differ = sum(1 for m in res.messages if any(getattr(m, "caption_diff", {}).values()))
+    if n_differ:
+        warn_items.append(f"{n_differ} message(s) whose OCR text differs from their UFADE accessibility caption; "
+                          "they are marked: check them against the screenshots.")
     n_doubt = sum(1 for m in res.messages if getattr(m, "doubt", ""))
     if n_doubt:
         warn_items.append(f"{n_doubt} message(s) were found in fewer screenshots than show their place in the chat; "
@@ -295,7 +300,21 @@ CAPTION_NOTE = (" The “accessibility caption of the focused element” is what
                 "device's language. It is shown as UFADE wrote it, as a reading aid: it is not read from the "
                 "screenshot, and the screenshot remains the evidence. When OCR is on and a caption holds the "
                 "text of one message in that screenshot, it is also shown with that message; this match is "
-                "made by comparing words, not by position.")
+                "made by comparing words, not by position. The message's OCR text is then compared with the "
+                "caption, leaving out spacing, emoji and the caption's other parts (who it is from, the time): "
+                "a difference is marked, the OCR text is never replaced, and agreement does not by itself show "
+                "that the text is right.")
+
+
+def _caption_check(diff) -> str:
+    """How the OCR text compares with a matched caption: a quiet line when they
+    agree, a marked one when they differ."""
+    if diff is None:
+        return ""
+    if diff == 0:
+        return '<div class="caption">The OCR text agrees with this caption.</div>'
+    return (f'<div class="foot doubtnote">&#9888; The OCR text differs from this caption in {diff} '
+            f'character{"s" if diff != 1 else ""}: check the message against the screenshot.</div>')
 
 
 def _cut_note(cut: str) -> str:

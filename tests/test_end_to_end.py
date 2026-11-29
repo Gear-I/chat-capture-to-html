@@ -118,6 +118,8 @@ def test_caption_difference_counts_characters_not_the_captions_other_parts():
     assert diff("Ich bringe die Unterlagen fur die Prufung mit.", cap) == 2        # two lost umlauts
     assert diff("Ich bringe die\nUnterlagen  für die Prüfung mit.", cap) == 0      # line breaks and spacing
     assert diff("Okay on my way", "Message, Okay 👍 on my way, 9:43 AM") == 0      # emoji left out
+    assert diff("I'm sure it's \"fine\"", "Your Text Message, I’m sure it’s “fine”, 4:32 PM") == 0  # iOS quotes
+    assert diff("|'m sure it's fine", "Your Text Message, I’m sure it’s fine, 4:32 PM") == 1  # I read as | still counts
 
 
 @needs_ocr

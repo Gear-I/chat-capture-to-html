@@ -472,6 +472,10 @@ def _attach_captions(messages: list[Message], cap: Capture, need: float = 0.7, s
 # Emoji and the joiners and variation selectors between them: OCR does not read
 # them (README, Limits), so they are left out when OCR text and caption are compared.
 _EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F\u200D]")
+# iOS writes typographic quotes and apostrophes (’ “ ”) where OCR reads straight
+# ones (' "): the same mark, so it is not counted as a difference.
+_QUOTES = str.maketrans({"\u2018": "'", "\u2019": "'", "\u201a": "'", "\u201b": "'", "\u2032": "'",
+                         "\u201c": '"', "\u201d": '"', "\u201e": '"', "\u201f": '"', "\u2033": '"'})
 
 
 def caption_difference(text: str, caption: str) -> int:
@@ -479,10 +483,11 @@ def caption_difference(text: str, caption: str) -> int:
     stretch of its UFADE ``caption`` that matches it best (the caption also
     holds who it is from, the time and so on, which are not compared). It is
     an edit distance: characters added, missing or different. Runs of spaces
-    and line breaks count as one space, and emoji are left out. Nothing is
+    and line breaks count as one space, curly and straight quotes and
+    apostrophes count as the same, and emoji are left out. Nothing is
     changed: the OCR text stays as it was read."""
-    a = " ".join(_EMOJI.sub("", text).split())
-    b = " ".join(_EMOJI.sub("", caption).split())
+    a = " ".join(_EMOJI.sub("", text).translate(_QUOTES).split())
+    b = " ".join(_EMOJI.sub("", caption).translate(_QUOTES).split())
     if not a:
         return 0
     prev = [0] * (len(b) + 1)          # the match may start anywhere in the caption

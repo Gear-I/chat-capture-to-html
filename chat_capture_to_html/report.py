@@ -301,7 +301,7 @@ CAPTION_NOTE = (" The “accessibility caption of the focused element” is what
                 "screenshot, and the screenshot remains the evidence. When OCR is on and a caption holds the "
                 "text of one message in that screenshot, it is also shown with that message; this match is "
                 "made by comparing words, not by position. The message's OCR text is then compared with the "
-                "caption, leaving out spacing, emoji and the caption's other parts (who it is from, the time): "
+                "caption, leaving out spacing, emoji, the kind of quote marks and the caption's other parts (who it is from, the time): "
                 "a difference is marked, the OCR text is never replaced, and agreement does not by itself show "
                 "that the text is right.")
 

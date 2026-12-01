@@ -341,7 +341,7 @@ def _coverage(res, shots, e) -> str:
             ("cut off at the edge of every screenshot", [n for n, m in bubbles if getattr(m, "cut", "")]),
             ("differing from their UFADE caption", [n for n, m in bubbles if any(getattr(m, "caption_diff", {}).values())]),
         )] + ([f"{len(low)} with low OCR confidence" + links(low)] if res.text_read else
-              ["OCR confidence: no text was read (--no-ocr)"]))),
+              ["no text was read (--no-ocr), so nothing is marked for low reading quality"]))),
     ]
     body = "".join(f"<dt>{e(k)}</dt><dd>{v}</dd>" for k, v in rows)
     return ('<h2>Coverage</h2><div class="card"><dl>' + body + '</dl>'

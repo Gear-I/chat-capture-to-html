@@ -72,12 +72,14 @@ def render(res: ChatResult, out_path: Path, me: str, them: str) -> str:
 
     rows = []
     prev_seg = None
+    gaps_seen = 0  # numbers the gap lines, so the coverage summary can link to them
     caption_msg: dict[int, int] = {}  # shot index -> number of the message its caption was matched to
     for n, m in enumerate(res.messages, 1):
         for shot_i, _ in getattr(m, "captions", []):
             caption_msg[shot_i] = n
         if prev_seg is not None and m.segment != prev_seg:
-            rows.append('<div class="gap" role="note">Screenshots do not overlap here — messages may be missing.</div>')
+            gaps_seen += 1
+            rows.append(f'<div class="gap" id="gap{gaps_seen}" role="note">Screenshots do not overlap here — messages may be missing.</div>')
         prev_seg = m.segment
         primary = next((s for s in m.sources if s.shot in m.text_from), m.sources[0])
         ps = shots[primary.shot]
@@ -93,7 +95,7 @@ def render(res: ChatResult, out_path: Path, me: str, them: str) -> str:
         # bubble's side, and so the sender, does not depend on it
         rtl = ' dir="auto"' if m.lines else ""
         conf = f" · OCR confidence {m.conf:.0f}%" if res.text_read else ""
-        lowc = " low" if m.conf < 60 else ""
+        lowc = " low" if m.conf < LOW_CONF else ""
         hash_line = (f'<span class="hash{" bad" if ps.status != HASH_OK else ""}">'
                      f'{e(ps.path.name)} · SHA-256 <code>{ps.sha256}</code> · {STATUS_TEXT[ps.status]}</span>')
         if m.kind == "meta":
@@ -135,7 +137,7 @@ def render(res: ChatResult, out_path: Path, me: str, them: str) -> str:
                                         if pl.matched_with is not None
                                         else ", start of segment" + (f"; previous shot: {pl.note}" if pl.note else "")))
         shot_rows.append(
-            f'<tr class="{"" if s.status == HASH_OK else "bad"}"><td>#{i + 1}</td>'
+            f'<tr class="{"" if s.status == HASH_OK else "bad"}" id="shot{i + 1}"><td>#{i + 1}</td>'
             f'<td><a href="{e(hrefs[i])}" data-shot="{i}">{e(s.path.name)}</a>'
             + (f'<div class="caption">Accessibility caption of the focused element: \u201c<bdi>{e(s.caption)}</bdi>\u201d'
                + (f' — matched to message <a href="#m{caption_msg[i]}">#{caption_msg[i]}</a>' if i in caption_msg else "")
@@ -266,6 +268,7 @@ tr.bad td{{color:var(--bad)}}
 <dt>Generated</dt><dd>{e(generated)} by chat-capture-to-html {__version__}</dd>
 </dl></div>
 {f'<h2>Warnings</h2><div class="card warns"><ul>{warns}</ul></div>' if warns else ""}
+{_coverage(res, shots, e)}
 <h2>Chat</h2>
 <p class="foot">{"Text is machine-read (OCR) and can contain errors: the screenshot is the evidence." if res.text_read else "No text was machine-read: each message is the original screenshot, shown through a window around the bubble."} Click a <b>#n</b> screenshot link to see where the message is in that shot; hover it for the file name and SHA-256.{" Times shown were split off the end of each bubble." if res.bubble_times_stripped else ""}</p>
 <div class="chat">
@@ -304,6 +307,47 @@ CAPTION_NOTE = (" The “accessibility caption of the focused element” is what
                 "caption, leaving out spacing, emoji, the kind of quote marks and the caption's other parts (who it is from, the time): "
                 "a difference is marked, the OCR text is never replaced, and agreement does not by itself show "
                 "that the text is right.")
+
+
+LOW_CONF = 60  # OCR confidence below which a message is highlighted
+
+
+def _coverage(res, shots, e) -> str:
+    """What the report covers, in counts, each linked to the places it counts
+    where that helps. No share of the whole: what was never captured cannot
+    be counted."""
+    def links(nums, prefix="m", label="#"):
+        nums = list(nums)
+        if not nums:
+            return ""
+        shown = ", ".join(f'<a href="#{prefix}{n}">{label}{n}</a>' for n in nums[:12])
+        return f" ({shown}{', …' if len(nums) > 12 else ''})"
+
+    infos = res.shots
+    numbered = list(enumerate(res.messages, 1))
+    bubbles = [(n, m) for n, m in numbered if m.kind == "bubble"]
+    low = [n for n, m in bubbles if m.lines and m.conf < LOW_CONF]
+    skipped = [i + 1 for i, info in enumerate(infos) if not info.used]
+    gaps = max(0, len(res.segment_order) - 1)
+    rows = [
+        ("Screenshots", f"{len(shots)} found, {sum(1 for s in shots if s.status == HASH_OK)} hash-verified, "
+                        f"{len(shots) - len(skipped)} used, {len(skipped)} skipped" + links(skipped, "shot")),
+        ("Messages", f"{len(bubbles)}, and {len(numbered) - len(bubbles)} lines between them (dates, names)"),
+        ("Gaps", f"{gaps} place(s) where screenshots do not overlap" + links(range(1, gaps + 1), "gap", "gap ")),
+        ("Pictures", f"{sum(getattr(i, 'pictures', 0) for i in infos)} picture area(s) left out of lining up "
+                     "(photos, GIFs; still visible in the screenshots)"),
+        ("Marked", "; ".join([f"{len(ns)} {what}" + links(ns) for what, ns in (
+            ("seen in fewer screenshots than show their place", [n for n, m in numbered if getattr(m, "doubt", "")]),
+            ("cut off at the edge of every screenshot", [n for n, m in bubbles if getattr(m, "cut", "")]),
+            ("differing from their UFADE caption", [n for n, m in bubbles if any(getattr(m, "caption_diff", {}).values())]),
+        )] + ([f"{len(low)} with low OCR confidence" + links(low)] if res.text_read else
+              ["no text was read (--no-ocr), so nothing is marked for low reading quality"]))),
+    ]
+    body = "".join(f"<dt>{e(k)}</dt><dd>{v}</dd>" for k, v in rows)
+    return ('<h2>Coverage</h2><div class="card"><dl>' + body + '</dl>'
+            '<p class="foot">These counts describe what the screenshots show. A part of the chat that was never '
+            'captured cannot be counted, so the report gives no share of the whole chat: gaps and marks show where '
+            'it may be incomplete.</p></div>')
 
 
 def _caption_check(diff) -> str:

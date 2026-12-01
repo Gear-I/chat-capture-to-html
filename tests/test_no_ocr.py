@@ -179,3 +179,35 @@ def test_list_strip_inside_the_pane(tmp_path, strip):
     assert len(res.segment_order) == 1, res.warnings
     assert [m.side for m in res.messages] == [e["side"] for e in expected]
     assert sum(m.kind == "meta" for m in res.messages) == sum(e["side"] == "center" for e in expected)
+
+
+def _coverage(tmp_path, **kw):
+    make_fixture.make(tmp_path / "in", "imessage", corrupt=False, **kw)
+    return tmp_path / "in", tmp_path / "r.html"
+
+
+def test_coverage_summary_counts_skipped_shots_and_marks(tmp_path):
+    root, out = _coverage(tmp_path, ghost=True)               # the ghost is seen in one shot only: marked
+    shots = sorted(next(root.rglob("*.png")).parent.glob("*.png"))
+    shots[1].write_bytes(b"not a png")                         # an undecodable screenshot: skipped
+    cli.main([str(root), "-o", str(out), "--no-ocr", "-q"])
+    page = out.read_text(encoding="utf-8")
+    cov = page.split("<h2>Coverage</h2>")[1].split("</div>")[0]
+    assert f"{len(shots)} found" in cov and "1 skipped" in cov
+    assert '<a href="#shot2">#2</a>' in cov and 'id="shot2"' in page    # links to the skipped shot's row
+    marked = re.findall(r'href="#m(\d+)"', cov)
+    assert "1 seen in fewer screenshots than show their place" in cov and len(marked) == 1
+    assert f'id="m{marked[0]}"' in page and "doubt" in page.split(f'id="m{marked[0]}"')[0].rsplit("<div", 1)[1]
+    assert "no text was read (--no-ocr)" in cov and "no share of the whole chat" in cov
+
+
+def test_coverage_summary_links_each_gap(tmp_path):
+    root, out = _coverage(tmp_path, long=True)                # the skipped top of a long message leaves a gap
+    cli.main([str(root), "-o", str(out), "--no-ocr", "-q"])
+    page = out.read_text(encoding="utf-8")
+    cov = page.split("<h2>Coverage</h2>")[1].split("</div>")[0]
+    gaps = page.count('<div class="gap" ')
+    assert gaps >= 1 and f"{gaps} place(s) where screenshots do not overlap" in cov
+    for k in range(1, gaps + 1):
+        assert f'href="#gap{k}"' in cov and f'id="gap{k}"' in page
+    assert "1 cut off at the edge of every screenshot" in cov

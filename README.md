@@ -18,6 +18,8 @@ Turns a UFADE Chat capture folder into a readable chat HTML report. OCRs each sc
    - the file name, SHA-256 and verification result of the shot its text was read from;
    - the OCR confidence.
 
+   A coverage section sums up what the report covers: screenshots found, verified, used and skipped; messages and the lines between them; gaps where screenshots do not overlap; picture areas left out of lining up; and messages marked as seen in fewer screenshots than show their place, cut off, differing from their caption, or read with low OCR confidence. Each count links to the places it counts. It gives no share of the whole chat, since what was never captured cannot be counted.
+
    The header records the OCR setup, so the text can be reproduced: the OCR program and its version, the languages in the order used, the settings, and every language or model file it read with, each with its path, size and SHA-256 (hashed from the bytes on disk at the start of the run). A file that cannot be found is listed as not hashed.
 
    At the end is a table of all screenshots with their computed and recorded hashes. Screenshots are linked, not copied or embedded, so the report never holds an altered copy of the evidence.

@@ -145,3 +145,5 @@ def test_ocr_text_is_compared_with_its_caption(tmp_path):
     assert page.count("The OCR text differs from this caption in") == sum(len(m.captions) for m in matched)
     assert f"{len(matched)} message(s) whose OCR text differs from their UFADE accessibility caption" in page
     assert "agreement does not by itself show that the text is right" in page
+    cov = page.split("<h2>Coverage</h2>")[1].split("</div>")[0]
+    assert f"{len(matched)} differing from their UFADE caption" in cov and "with low OCR confidence" in cov

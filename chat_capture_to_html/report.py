@@ -17,6 +17,7 @@ from urllib.parse import quote
 from . import __version__
 from .capture import HASH_OK
 from .pipeline import ChatResult
+from .software import rows as software_rows
 
 # The logo as the report's tab icon, inline so the report stays one file.
 _LOGO = Path(__file__).with_name("logo.svg")
@@ -202,6 +203,9 @@ def render(res: ChatResult, out_path: Path, me: str, them: str, manifest: tuple[
     ocr_setup = ('<dt>OCR setup</dt><dd><ul class="setup">'
                  + "".join(f"<li>{e(k)}: <code>{e(v)}</code></li>" for k, v in setup_rows)
                  + "</ul></dd>") if setup_rows else ""
+    software_html = ('<dt>Software</dt><dd><ul class="setup">'
+                     + "".join(f"<li>{e(k)}: <code>{e(v)}</code></li>" for k, v in software_rows(res.ocr_engine))
+                     + "</ul></dd>")
     generated = datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
     utc = [s.captured_utc for s in shots if s.captured_utc]
     taken = [s.taken for s in shots if s.taken]
@@ -266,6 +270,7 @@ tr.bad td{{color:var(--bad)}}
 <dt>Senders</dt><dd>right-hand bubbles = {e(me)}; left-hand bubbles = {e(them)} (by the side the app shows a bubble on, not by who typed it)</dd>
 <dt>OCR</dt><dd>{e(res.ocr_engine) + ", offline" if res.text_read else "off (--no-ocr): each message is shown as it appears in its screenshot"}</dd>
 {ocr_setup}
+{software_html}
 <dt>Generated</dt><dd>{e(generated)} by chat-capture-to-html {__version__}</dd>
 {f'<dt>Manifest</dt><dd><a href="{e(quote(manifest[0]))}">{e(manifest[0])}</a> · SHA-256 <code>{manifest[1]}</code> (what this report was made from, machine-readable)</dd>' if manifest else ""}
 </dl></div>

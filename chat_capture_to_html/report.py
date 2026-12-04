@@ -12,6 +12,7 @@ import json
 import os
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import quote
 
 from . import __version__
 from .capture import HASH_OK
@@ -59,7 +60,7 @@ def _views(m, shots, info, hrefs, e) -> str:
     return "".join(out)
 
 
-def render(res: ChatResult, out_path: Path, me: str, them: str) -> str:
+def render(res: ChatResult, out_path: Path, me: str, them: str, manifest: tuple[str, str] | None = None) -> str:
     cap = res.capture
     out_dir = out_path.parent
     e = html.escape
@@ -266,6 +267,7 @@ tr.bad td{{color:var(--bad)}}
 <dt>OCR</dt><dd>{e(res.ocr_engine) + ", offline" if res.text_read else "off (--no-ocr): each message is shown as it appears in its screenshot"}</dd>
 {ocr_setup}
 <dt>Generated</dt><dd>{e(generated)} by chat-capture-to-html {__version__}</dd>
+{f'<dt>Manifest</dt><dd><a href="{e(quote(manifest[0]))}">{e(manifest[0])}</a> · SHA-256 <code>{manifest[1]}</code> (what this report was made from, machine-readable)</dd>' if manifest else ""}
 </dl></div>
 {f'<h2>Warnings</h2><div class="card warns"><ul>{warns}</ul></div>' if warns else ""}
 {_coverage(res, shots, e)}
@@ -312,10 +314,35 @@ CAPTION_NOTE = (" The “accessibility caption of the focused element” is what
 LOW_CONF = 60  # OCR confidence below which a message is highlighted
 
 
+def coverage_counts(res) -> dict:
+    """What the report covers, as numbers: the counts behind the report's
+    Coverage section and the manifest. Lists hold screenshot or message
+    numbers as the report shows them (#1, #2, ...)."""
+    shots = res.capture.shots
+    infos = res.shots
+    numbered = list(enumerate(res.messages, 1))
+    bubbles = [(n, m) for n, m in numbered if m.kind == "bubble"]
+    return {
+        "screenshots_found": len(shots),
+        "screenshots_verified": sum(1 for s in shots if s.status == HASH_OK),
+        "screenshots_used": sum(1 for i in infos if i.used),
+        "screenshots_skipped": [i + 1 for i, info in enumerate(infos) if not info.used],
+        "messages": len(bubbles),
+        "lines_between_messages": len(numbered) - len(bubbles),
+        "gaps": max(0, len(res.segment_order) - 1),
+        "picture_areas_left_out": sum(getattr(i, "pictures", 0) for i in infos),
+        "seen_in_fewer_screenshots": [n for n, m in numbered if getattr(m, "doubt", "")],
+        "cut_off": [n for n, m in bubbles if getattr(m, "cut", "")],
+        "differing_from_caption": [n for n, m in bubbles if any(getattr(m, "caption_diff", {}).values())],
+        # None when no text was read (--no-ocr): there is no confidence to judge
+        "low_ocr_confidence": [n for n, m in bubbles if m.lines and m.conf < LOW_CONF] if res.text_read else None,
+    }
+
+
 def _coverage(res, shots, e) -> str:
-    """What the report covers, in counts, each linked to the places it counts
-    where that helps. No share of the whole: what was never captured cannot
-    be counted."""
+    """The report's Coverage section: the counts, each linked to the places it
+    counts where that helps. No share of the whole: what was never captured
+    cannot be counted."""
     def links(nums, prefix="m", label="#"):
         nums = list(nums)
         if not nums:
@@ -323,24 +350,20 @@ def _coverage(res, shots, e) -> str:
         shown = ", ".join(f'<a href="#{prefix}{n}">{label}{n}</a>' for n in nums[:12])
         return f" ({shown}{', …' if len(nums) > 12 else ''})"
 
-    infos = res.shots
-    numbered = list(enumerate(res.messages, 1))
-    bubbles = [(n, m) for n, m in numbered if m.kind == "bubble"]
-    low = [n for n, m in bubbles if m.lines and m.conf < LOW_CONF]
-    skipped = [i + 1 for i, info in enumerate(infos) if not info.used]
-    gaps = max(0, len(res.segment_order) - 1)
+    c = coverage_counts(res)
+    skipped, gaps, low = c["screenshots_skipped"], c["gaps"], c["low_ocr_confidence"]
     rows = [
-        ("Screenshots", f"{len(shots)} found, {sum(1 for s in shots if s.status == HASH_OK)} hash-verified, "
-                        f"{len(shots) - len(skipped)} used, {len(skipped)} skipped" + links(skipped, "shot")),
-        ("Messages", f"{len(bubbles)}, and {len(numbered) - len(bubbles)} lines between them (dates, names)"),
+        ("Screenshots", f"{c['screenshots_found']} found, {c['screenshots_verified']} hash-verified, "
+                        f"{c['screenshots_used']} used, {len(skipped)} skipped" + links(skipped, "shot")),
+        ("Messages", f"{c['messages']}, and {c['lines_between_messages']} lines between them (dates, names)"),
         ("Gaps", f"{gaps} place(s) where screenshots do not overlap" + links(range(1, gaps + 1), "gap", "gap ")),
-        ("Pictures", f"{sum(getattr(i, 'pictures', 0) for i in infos)} picture area(s) left out of lining up "
+        ("Pictures", f"{c['picture_areas_left_out']} picture area(s) left out of lining up "
                      "(photos, GIFs; still visible in the screenshots)"),
         ("Marked", "; ".join([f"{len(ns)} {what}" + links(ns) for what, ns in (
-            ("seen in fewer screenshots than show their place", [n for n, m in numbered if getattr(m, "doubt", "")]),
-            ("cut off at the edge of every screenshot", [n for n, m in bubbles if getattr(m, "cut", "")]),
-            ("differing from their UFADE caption", [n for n, m in bubbles if any(getattr(m, "caption_diff", {}).values())]),
-        )] + ([f"{len(low)} with low OCR confidence" + links(low)] if res.text_read else
+            ("seen in fewer screenshots than show their place", c["seen_in_fewer_screenshots"]),
+            ("cut off at the edge of every screenshot", c["cut_off"]),
+            ("differing from their UFADE caption", c["differing_from_caption"]),
+        )] + ([f"{len(low)} with low OCR confidence" + links(low)] if low is not None else
               ["no text was read (--no-ocr), so nothing is marked for low reading quality"]))),
     ]
     body = "".join(f"<dt>{e(k)}</dt><dd>{v}</dd>" for k, v in rows)

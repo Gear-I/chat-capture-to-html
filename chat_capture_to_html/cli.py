@@ -7,6 +7,7 @@ from pathlib import Path
 
 from . import __version__
 from .capture import HASH_OK, find_capture_folders, load_capture
+from .manifest import write_manifest
 from .ocr import OcrError, make_engine
 from .pipeline import build_chat
 from .report import render, render_index
@@ -82,6 +83,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("-q", "--quiet", action="store_true")
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     a = p.parse_args(argv)
+    options = list(sys.argv[1:] if argv is None else argv)  # recorded in the evidence manifest
 
     say = (lambda s: None) if a.quiet else (lambda s: print(s, file=sys.stderr))
     if not a.folder.is_dir():
@@ -147,7 +149,9 @@ def main(argv: list[str] | None = None) -> int:
             n += 1
         res = build_chat(cap, engine, a.top, a.bottom, include_unverified=not a.verified_only, progress=lambda s: say("  " + s),
                          left=a.left, right=a.right)
-        target.write_text(render(res, target, a.me, a.them or cap.chat), encoding="utf-8")
+        # the manifest first, so the report can name it and its SHA-256
+        mpath, msha = write_manifest(res, options, target)
+        target.write_text(render(res, target, a.me, a.them or cap.chat, manifest=(mpath.name, msha)), encoding="utf-8")
         if any(not i.used for i in res.shots):  # a screenshot left out (not decodable, other size, changed): CLAUDE.md 2.3
             worst = 2
         say(f"  {sum(1 for m in res.messages if m.kind == 'bubble')} messages -> {target}")

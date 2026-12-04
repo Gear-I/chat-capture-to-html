@@ -50,7 +50,7 @@ py -m pip install .[rapidocr]
 chat-capture-to-html "C:\ufade-test\screenshots" -o C:\ufade-reports
 ```
 
-This writes one `<app>_<chat>.html` per chat folder. For a single chat you can name the file:
+This writes one `<app>_<chat>.html` per chat folder, each with its evidence manifest `<app>_<chat>.manifest.json` (see below). For a single chat you can name the file:
 
 ```bash
 chat-capture-to-html "C:\ufade-test\screenshots\WhatsApp\Anna" -o C:\ufade-reports\anna.html --me "Owner name" --them "Anna"
@@ -140,6 +140,43 @@ When a capture has these files:
 - When several chats are processed in one run, `index.html` in the reports folder lists them grouped by device ID, with links to each report.
 
 Captures with only `.txt` files work as before.
+
+## The evidence manifest
+
+Every report gets a manifest next to it: `report.html` → `report.manifest.json`, in the reports folder and never in the capture folder. It is a machine-readable record of what the report was made from. The report's header names the manifest and gives its SHA-256, so a changed manifest can be noticed.
+
+The manifest is UTF-8 JSON. Its format is versioned by `schema_version` (now `1.0`): within a major version, fields are only added, never renamed or removed.
+
+| Field | |
+|---|---|
+| `schema_version` | Format version of the manifest |
+| `tool` | `name` and `version` of chat-capture-to-html |
+| `generated_utc` | When the manifest was written (UTC) |
+| `options` | The command-line arguments of the run, as given |
+| `report` | File name of the report it belongs to |
+| `capture` | The capture folder (full path), app and chat names, and the devices named in `.case.json` files (model, serial number, operating system) |
+| `ocr` | `engine`, whether text was read (`text_read`), and `setup`: the same list as the report's OCR setup (program, version, languages, settings, each language file with its SHA-256) |
+| `screenshots` | One entry per screenshot, in report order (see below) |
+| `hash_files_without_screenshot` | `.txt` and `.case.json` files with no PNG: `file` and `sha256` |
+| `coverage` | The counts of the report's Coverage section; lists hold message or screenshot numbers. `low_ocr_confidence` is `null` with `--no-ocr` |
+| `warnings` | The report's warnings, as text |
+
+Each entry in `screenshots`:
+
+| Field | |
+|---|---|
+| `number`, `file` | The screenshot's number in the report and its file name |
+| `size_bytes` | Size of the PNG on disk |
+| `computed_sha256` | SHA-256 of the PNG's bytes, computed in this run |
+| `recorded_sha256` | The SHA-256 it was checked against |
+| `hash_files` | The hash files found for it: `kind` (`.case.json` or `.txt`), `file`, and the `sha256` of that hash file itself |
+| `check` | `ok`, `mismatch`, `missing` or `unreadable` |
+| `note` | Why the check did not pass, if it didn't (for example the two hash files disagree) |
+| `captured_utc`, `device_id` | From the `.case.json`, if there is one |
+| `used`, `skip_reason` | Whether the screenshot was analysed, and if not, why (for example it could not be decoded, or `--verified-only` left it out) |
+| `accessibility_caption` | Whether UFADE recorded a caption for it (the caption's text is in the report, not the manifest) |
+
+The manifest holds no message text and no caption text, but it does hold file and folder names, which can include names of people. Treat it like the report.
 
 ## Limits
 

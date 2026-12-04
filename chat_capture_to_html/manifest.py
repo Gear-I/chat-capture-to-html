@@ -1,7 +1,7 @@
 """The evidence manifest: a machine-readable record of what one report was made
 from, written next to the report (never into a capture folder).
 
-The manifest lists the tool and its options, the OCR setup, every screenshot
+The manifest lists the tool and its options, the software it ran with, the OCR setup, every screenshot
 with its computed and recorded SHA-256, where the recorded value came from,
 the SHA-256 of each hash file (.txt, .case.json), the check result and whether
 the screenshot was used or skipped (and why), hash files without a screenshot,
@@ -19,8 +19,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import __version__
+from .software import manifest_entry
 
-SCHEMA_VERSION = "1.0"
+SCHEMA_VERSION = "1.1"   # 1.1: "software"
 
 
 def manifest_path(report: Path) -> Path:
@@ -71,6 +72,7 @@ def build_manifest(res, options: list[str], report: Path) -> dict:
     return {
         "schema_version": SCHEMA_VERSION,
         "tool": {"name": "chat-capture-to-html", "version": __version__},
+        "software": manifest_entry(res.ocr_engine),
         "generated_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "options": list(options),
         "report": report.name,

@@ -21,6 +21,7 @@ Turns a UFADE Chat capture folder into a readable chat HTML report. OCRs each sc
    A coverage section sums up what the report covers: screenshots found, verified, used and skipped; messages and the lines between them; gaps where screenshots do not overlap; picture areas left out of lining up; and messages marked as seen in fewer screenshots than show their place, cut off, differing from their caption, or read with low OCR confidence. Each count links to the places it counts. It gives no share of the whole chat, since what was never captured cannot be counted.
 
    The header records the OCR setup, so the text can be reproduced: the OCR program and its version, the languages in the order used, the settings, and every language or model file it read with, each with its path, size and SHA-256 (hashed from the bytes on disk at the start of the run). A file that cannot be found is listed as not hashed.
+   It also records the software it was made with: the Python version and system, the versions of NumPy, Pillow and OpenCV (and of RapidOCR and ONNX Runtime when RapidOCR read the text, and CustomTkinter when the dark window ran it), and the exact code of this tool: when it runs from a git checkout, the commit and whether the checkout had local changes; when it runs from an installed package, that it did, with its version (no commit can be recorded then).
 
    At the end is a table of all screenshots with their computed and recorded hashes. Screenshots are linked, not copied or embedded, so the report never holds an altered copy of the evidence.
 
@@ -145,12 +146,13 @@ Captures with only `.txt` files work as before.
 
 Every report gets a manifest next to it: `report.html` → `report.manifest.json`, in the reports folder and never in the capture folder. It is a machine-readable record of what the report was made from. The report's header names the manifest and gives its SHA-256, so a changed manifest can be noticed.
 
-The manifest is UTF-8 JSON. Its format is versioned by `schema_version` (now `1.0`): within a major version, fields are only added, never renamed or removed.
+The manifest is UTF-8 JSON. Its format is versioned by `schema_version` (now `1.1`; 1.1 added `software`): within a major version, fields are only added, never renamed or removed.
 
 | Field | |
 |---|---|
 | `schema_version` | Format version of the manifest |
 | `tool` | `name` and `version` of chat-capture-to-html |
+| `software` | `python` (version and system), `packages` (name → version, as in the report's Software list) and `source`: `kind` (`git checkout` or `installed package`), `version`, `commit` and `local_changes` (`true`, `false`, or `null` when unknown; both `null` for an installed package) |
 | `generated_utc` | When the manifest was written (UTC) |
 | `options` | The command-line arguments of the run, as given |
 | `report` | File name of the report it belongs to |

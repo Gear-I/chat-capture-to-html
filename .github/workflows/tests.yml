@@ -22,7 +22,7 @@ jobs:
   pytest:
     name: pytest (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25  # the suite takes 12-15 minutes on the hosted runners
     strategy:
       fail-fast: false
       matrix:

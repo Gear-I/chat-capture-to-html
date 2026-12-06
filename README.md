@@ -239,6 +239,17 @@ The source package (`.tar.gz`) of a release holds the tests, `tests/make_fixture
 
 Real capture data stays out of the repository (`screenshots/` is git-ignored).
 
+## Releases
+
+Releases are built by GitHub Actions, not on anyone's computer, so the files come from one known commit. To make one:
+
+1. Raise the version in `pyproject.toml` and `chat_capture_to_html/__init__.py`, and write the release notes in `docs/releases/<version>.md`, in a pull request.
+2. Once it is merged, open *Actions → Release → Run workflow* on `main` and enter the version (or push a tag `v<version>`).
+3. The workflow checks that the version and the notes match (`scripts/release_check.py`), builds the wheel and the source package, checks the source package, installs the wheel in a clean environment and runs it, writes `SHA256SUMS.txt`, and creates a **draft** release with the files, the notes and the checksums.
+4. Read the draft on the Releases page and publish it.
+
+To check a downloaded file, compare its SHA-256 with `SHA256SUMS.txt` (on Windows: `certutil -hashfile <file> SHA256`).
+
 ## Checking a corpus of real captures
 
 The tests show the logic works on synthetic captures. To see what a change does on real captures, keep them together in a folder outside the repository (a *corpus*), and run `scripts/corpus_check.py` over it. Each capture is processed without OCR and summed up in numbers: shots, hash problems, runs of joined shots, gaps, messages, lines between them, pictures left out, the chat area, and where each shot was placed.

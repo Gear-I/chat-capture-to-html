@@ -1,0 +1,94 @@
+# Release for chat-capture-to-html.
+#
+# Builds the wheel and the source package from one commit on GitHub's own
+# runners, checks them, writes SHA256SUMS.txt and creates a DRAFT release
+# with the files attached. The repository owner reads the draft and
+# publishes it. Nothing is published without that step.
+#
+# Start it from the Actions tab (Run workflow, on main, with the version),
+# or by pushing a tag v<version>. The version must match pyproject.toml and
+# chat_capture_to_html/__init__.py, and docs/releases/<version>.md must hold
+# the release notes. Actions are pinned to full commit SHAs.
+
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, as in pyproject.toml (for example 0.7.7)"
+        required: true
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: build and draft the release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write  # the only job with write access: it creates the draft release and its tag
+    env:
+      VERSION: ${{ github.event_name == 'push' && github.ref_name || inputs.version }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Check the version and the release notes
+        run: |
+          VERSION="${VERSION#v}"
+          # checked first: only a plain version like 1.2.3 reaches GITHUB_ENV
+          python scripts/release_check.py "$VERSION"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Build the wheel and the source package
+        run: |
+          python -m pip install build
+          python -m build --outdir dist
+          python scripts/check_sdist.py dist/*.tar.gz
+
+      - name: Install the wheel in a clean environment and run it
+        run: |
+          python -m venv "$RUNNER_TEMP/check"
+          "$RUNNER_TEMP/check/bin/python" -m pip install dist/*.whl
+          test "$("$RUNNER_TEMP/check/bin/chat-capture-to-html" --version)" = "chat-capture-to-html $VERSION"
+          cd "$RUNNER_TEMP"
+          "$RUNNER_TEMP/check/bin/python" -c "from chat_capture_to_html import software; s = software.source(); assert s['kind'] == 'installed package', s; print(software.describe_source(s))"
+
+      - name: Write the checksums and the release notes
+        run: |
+          cd dist
+          sha256sum *.whl *.tar.gz > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          cd ..
+          {
+            cat "docs/releases/$VERSION.md"
+            echo
+            echo "### Checksums (SHA-256)"
+            echo
+            echo "Built by the Release workflow from commit $GITHUB_SHA."
+            echo
+            echo '```'
+            cat dist/SHA256SUMS.txt
+            echo '```'
+            echo
+            echo "On Windows: \`certutil -hashfile chat_capture_to_html-$VERSION-py3-none-any.whl SHA256\`"
+          } > "$RUNNER_TEMP/notes.md"
+
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$VERSION" dist/*.whl dist/*.tar.gz dist/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft \
+            --title "chat-capture-to-html $VERSION" --notes-file "$RUNNER_TEMP/notes.md"

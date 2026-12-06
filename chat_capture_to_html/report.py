@@ -16,6 +16,7 @@ from urllib.parse import quote
 
 from . import __version__
 from .capture import HASH_OK
+from .export import LOW_CONF, message_ids
 from .pipeline import ChatResult
 from .software import rows as software_rows
 
@@ -61,7 +62,8 @@ def _views(m, shots, info, hrefs, e) -> str:
     return "".join(out)
 
 
-def render(res: ChatResult, out_path: Path, me: str, them: str, manifest: tuple[str, str] | None = None) -> str:
+def render(res: ChatResult, out_path: Path, me: str, them: str, manifest: tuple[str, str] | None = None,
+           exports: list[tuple[str, str]] = ()) -> str:
     cap = res.capture
     out_dir = out_path.parent
     e = html.escape
@@ -76,7 +78,9 @@ def render(res: ChatResult, out_path: Path, me: str, them: str, manifest: tuple[
     prev_seg = None
     gaps_seen = 0  # numbers the gap lines, so the coverage summary can link to them
     caption_msg: dict[int, int] = {}  # shot index -> number of the message its caption was matched to
+    ids = message_ids(res)
     for n, m in enumerate(res.messages, 1):
+        mid = ids[n - 1]
         for shot_i, _ in getattr(m, "captions", []):
             caption_msg[shot_i] = n
         if prev_seg is not None and m.segment != prev_seg:
@@ -101,8 +105,8 @@ def render(res: ChatResult, out_path: Path, me: str, them: str, manifest: tuple[
         hash_line = (f'<span class="hash{" bad" if ps.status != HASH_OK else ""}">'
                      f'{e(ps.path.name)} · SHA-256 <code>{ps.sha256}</code> · {STATUS_TEXT[ps.status]}</span>')
         if m.kind == "meta":
-            rows.append(f'<div class="meta{" doubt" if m.doubt else ""}" id="m{n}"><span class="t"{rtl}>{text}</span>'
-                        f'<span class="refs">{src_links}</span>'
+            rows.append(f'<div class="meta{" doubt" if m.doubt else ""}" id="m{n}" data-id="{mid}"><span class="t"{rtl}>{text}</span>'
+                        f'<span class="refs">{src_links} <code class="mid" title="message ID">{mid}</code></span>'
                         + (f'<div class="foot doubtnote">&#9888; {e(m.doubt)}</div>' if m.doubt else "")
                         + '</div>')
             continue
@@ -113,10 +117,10 @@ def render(res: ChatResult, out_path: Path, me: str, them: str, manifest: tuple[
             named = ", name read from screenshot" if m.sender_name else ""
             side_note = f' <span class="side">({m.side}{named})</span>'
         rows.append(
-            f'<div class="msg {m.side}{" warn" if bad else ""}{" doubt" if m.doubt else ""}" id="m{n}">'
+            f'<div class="msg {m.side}{" warn" if bad else ""}{" doubt" if m.doubt else ""}" id="m{n}" data-id="{mid}">'
             f'<div class="who">{swatch}{e(who)}{side_note}</div>'
             f'<div class="bubble{"" if m.lines else " image"}"{rtl} style="--bc:{_hex(m.color) if m.color else "transparent"}">{text}</div>'
-            f'<div class="foot"><a class="n" href="#m{n}">#{n}</a>'
+            f'<div class="foot"><a class="n" href="#m{n}">#{n}</a> · <code class="mid" title="message ID">{mid}</code>'
             f'{f" · {e(m.time)}" if m.time else ""}<span class="conf{lowc}">{conf}</span> · '
             f'screenshots {src_links}</div>'
             f'<div class="foot">{hash_line}</div>'
@@ -239,7 +243,7 @@ dl{{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0}}dt
 .view{{display:block;position:relative;overflow:hidden;border-radius:10px;background:var(--line);max-width:100%}}.view+.view{{margin-top:4px}}
 .view img{{position:absolute;max-width:none;height:auto;display:block}}
 .meta .view{{margin:0 auto}}
-.foot{{font-size:12px;color:var(--mut);overflow-wrap:anywhere}}.right .foot{{text-align:right}}
+.foot{{font-size:12px;color:var(--mut);overflow-wrap:anywhere}}code.mid{{font-size:11px;color:var(--mut)}}.right .foot{{text-align:right}}
 .hash{{font-size:11px}}.hash code{{font-size:11px}}.bad,.bad a,.hash.bad{{color:var(--bad);font-weight:600}}
 .warn .bubble{{outline:2px solid var(--bad)}}.doubt .bubble,.meta.doubt .t{{outline:2px dashed var(--bad)}}.doubtnote{{color:var(--bad)}}
 .meta{{align-self:center;text-align:center;font-size:13px;color:var(--mut);max-width:90%}}.meta .refs{{margin-left:6px;font-size:11px}}
@@ -273,6 +277,7 @@ tr.bad td{{color:var(--bad)}}
 {software_html}
 <dt>Generated</dt><dd>{e(generated)} by chat-capture-to-html {__version__}</dd>
 {f'<dt>Manifest</dt><dd><a href="{e(quote(manifest[0]))}">{e(manifest[0])}</a> · SHA-256 <code>{manifest[1]}</code> (what this report was made from, machine-readable)</dd>' if manifest else ""}
+{"".join(f'<dt>Export</dt><dd><a href="{e(quote(name))}">{e(name)}</a> · SHA-256 <code>{sha}</code></dd>' for name, sha in exports)}
 </dl></div>
 {f'<h2>Warnings</h2><div class="card warns"><ul>{warns}</ul></div>' if warns else ""}
 {_coverage(res, shots, e)}
@@ -314,9 +319,6 @@ CAPTION_NOTE = (" The “accessibility caption of the focused element” is what
                 "caption, leaving out spacing, emoji, the kind of quote marks and the caption's other parts (who it is from, the time): "
                 "a difference is marked, the OCR text is never replaced, and agreement does not by itself show "
                 "that the text is right.")
-
-
-LOW_CONF = 60  # OCR confidence below which a message is highlighted
 
 
 def coverage_counts(res) -> dict:

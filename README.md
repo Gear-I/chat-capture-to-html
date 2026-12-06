@@ -69,6 +69,8 @@ Keep the report outside the capture folder, so the evidence folder holds only wh
 | `--top N`, `--bottom N` | Pixels of fixed header/footer to ignore, if detection gets them wrong |
 | `--left N`, `--right N` | Pixels on the left/right that are not the chat (for example the iPad conversation list), if detection gets them wrong. Read the divider's position in an image viewer that shows pixel coordinates |
 | `--verified-only` | Leave out screenshots whose hash does not verify (they are still listed) |
+| `--export-json` | Also write every message to `<report>.messages.json`: ID, side, text as read, OCR confidence, the screenshots it is in with their SHA-256 and the message's box, the one its text was read from, its marks and captions. See *Message IDs and export* |
+| `--export-csv` | Also write the same, one row per message, to `<report>.messages.csv` (UTF-8, readable by Excel), for timeline tools |
 | `--diagnose` | Print screen size, the chat area found and how each screenshot was lined up, in numbers only (no message text), so the output can be shared when something looks wrong |
 
 ## The window
@@ -142,11 +144,35 @@ When a capture has these files:
 
 Captures with only `.txt` files work as before.
 
+## Message IDs and export
+
+Each message, and each line between messages (dates, notices), has an ID such as `M-3f9a12c4be07`, shown in the report next to its number. The number (#1, #2, …) is only its place in this report. The ID is worked out from the evidence: the SHA-256 of the screenshot the text was read from (with `--no-ocr`, the one it is shown from) and the message's box in that screenshot. The same screenshots, run with the same settings, give the same IDs; a changed screenshot, or a setting that moves the boxes (such as `--top`), gives others. The export names what each ID was worked out from (`id_from`).
+
+`--export-json` writes `<report>.messages.json`, `--export-csv` writes `<report>.messages.csv`, both next to the report. The report and the manifest name each export with its SHA-256. For each message:
+
+| Field | |
+|---|---|
+| `number`, `id` | Its place in the report, and its ID |
+| `kind` | `message`, or `line between messages` |
+| `side` | `left`, `right` or `center`: where the app shows it, not who typed it. Who each side is, is for the examiner to decide |
+| `name_read_from_screenshot` | In group chats, the sender name read above the bubble, as OCR read it |
+| `text` | The text exactly as OCR read it, lines separated by line breaks; empty with `--no-ocr` |
+| `time_read_from_bubble` | A time read inside the bubble, if any |
+| `ocr_confidence`, `low_ocr_confidence` | As in the report (low is under 60%); empty with `--no-ocr` |
+| `gap_before` | Whether screenshots do not overlap just before it, so messages may be missing there |
+| `screenshots` | Every screenshot it is in: number, file, SHA-256, check result, its box (x0, y0, x1, y1 in pixels), whether the box is complete, and whether its text was read from that one |
+| `text_read_from` | The screenshot its text was read from, with SHA-256 and check result |
+| `id_from` | The screenshot and box its ID was worked out from |
+| `marks` | Seen in fewer screenshots than show its place, cut off (`top`, `bottom`), differs from its caption |
+| `captions` | UFADE accessibility captions matched to it, with the number of characters the OCR text differs by |
+
+The CSV has the same per row, with the screenshots joined by `;`. The text is exported exactly as read, so a message that starts with `=`, `+`, `-` or `@` can be taken for a formula by a spreadsheet: open the CSV through *Data → From Text/CSV* with the columns set to text, or use the JSON. Like the report, the exports hold the messages' text: keep them with the case material.
+
 ## The evidence manifest
 
 Every report gets a manifest next to it: `report.html` → `report.manifest.json`, in the reports folder and never in the capture folder. It is a machine-readable record of what the report was made from. The report's header names the manifest and gives its SHA-256, so a changed manifest can be noticed.
 
-The manifest is UTF-8 JSON. Its format is versioned by `schema_version` (now `1.1`; 1.1 added `software`): within a major version, fields are only added, never renamed or removed.
+The manifest is UTF-8 JSON. Its format is versioned by `schema_version` (now `1.2`; 1.1 added `software`, 1.2 `exports`): within a major version, fields are only added, never renamed or removed.
 
 | Field | |
 |---|---|
@@ -158,6 +184,7 @@ The manifest is UTF-8 JSON. Its format is versioned by `schema_version` (now `1.
 | `report` | File name of the report it belongs to |
 | `capture` | The capture folder (full path), app and chat names, and the devices named in `.case.json` files (model, serial number, operating system) |
 | `ocr` | `engine`, whether text was read (`text_read`), and `setup`: the same list as the report's OCR setup (program, version, languages, settings, each language file with its SHA-256) |
+| `exports` | The message exports written in this run (`--export-json`, `--export-csv`): `file` and `sha256` |
 | `screenshots` | One entry per screenshot, in report order (see below) |
 | `hash_files_without_screenshot` | `.txt` and `.case.json` files with no PNG: `file` and `sha256` |
 | `coverage` | The counts of the report's Coverage section; lists hold message or screenshot numbers. `low_ocr_confidence` is `null` with `--no-ocr` |

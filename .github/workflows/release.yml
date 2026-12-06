@@ -85,6 +85,29 @@ jobs:
             echo "On Windows: \`certutil -hashfile chat_capture_to_html-$VERSION-py3-none-any.whl SHA256\`"
           } > "$RUNNER_TEMP/notes.md"
 
+      - name: Check that an existing tag is this commit
+        # gh release create keeps an existing tag: the files would then come
+        # from another commit than the tag and GitHub's source downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # matching-refs gives [] when the tag does not exist; any API failure stops the step
+          ref=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v$VERSION" \
+                --jq ".[] | select(.ref == \"refs/tags/v$VERSION\") | .object.type + \" \" + .object.sha")
+          if [ -z "$ref" ]; then
+            echo "tag v$VERSION does not exist yet; the release creates it at $GITHUB_SHA"
+            exit 0
+          fi
+          read -r type sha <<< "$ref"
+          if [ "$type" = "tag" ]; then   # an annotated tag points to a tag object, which points to the commit
+            sha=$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$sha" --jq '.object.sha')
+          fi
+          if [ "$sha" != "$GITHUB_SHA" ]; then
+            echo "::error::tag v$VERSION already exists at $sha, but this run built $GITHUB_SHA. Run the workflow on the tag's commit, or remove the tag first."
+            exit 1
+          fi
+          echo "tag v$VERSION exists and is this commit ($GITHUB_SHA)"
+
       - name: Create the draft release
         env:
           GH_TOKEN: ${{ github.token }}

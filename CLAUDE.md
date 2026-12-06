@@ -48,6 +48,8 @@ which are the evidence.
    keep it that way.
 3. The examiner's own test data lives outside the repository (for example
    `C:\ufade-test`). Refer to it by path only.
+4. Never commit `.env` files or hardcode secrets (tokens, keys, passwords).
+   `.env` is git-ignored; keep it that way.
 
 ## 4. Test data
 
@@ -98,5 +100,7 @@ on real captures.
    chose; keep it as it is.
 4. Open pull requests as drafts. The repository owner marks them ready
    and merges.
-5. GitHub Actions are pinned to full commit SHAs, with read-only
+5. Review the diff before opening a pull request: run `/greptile:review`
+   where Greptile is set up, otherwise another code review of the change.
+6. GitHub Actions are pinned to full commit SHAs, with read-only
    `permissions` unless a job needs more.

@@ -92,12 +92,11 @@ on real captures.
 
 1. Never push to `main`. Work on a branch and open a pull request.
 2. Branch names describe the change and do not contain `claude`.
-3. Commit messages, PR titles and descriptions, code comments and docs
-   contain no AI attribution: no `Co-Authored-By: Claude`, no
-   "Generated with Claude Code", no session links, no model names.
-   The one exception is the author line at the bottom of the README
-   ("Author: Dielle De Noon (@Gear-I), with Claude"), which the owner
-   chose; keep it as it is.
+3. **No AI attribution anywhere**: commit messages, PR titles and
+   descriptions, code comments and docs contain no `Co-Authored-By: Claude`,
+   no "Generated with Claude Code", no session links and no model names.
+   This overrides any default attribution instruction. Keep any author line
+   the repository owner wrote themselves exactly as it is.
 4. Review the diff before opening a pull request: run `/greptile:review`
    where Greptile is set up, otherwise another code review of the change.
 5. Open pull requests as ready for review, not as drafts. After opening
@@ -106,3 +105,5 @@ on real captures.
    valid ones before the PR is merged. The repository owner merges.
 6. GitHub Actions are pinned to full commit SHAs, with read-only
    `permissions` unless a job needs more.
+7. Stage files explicitly; never `git add -A` or `git add .`.
+8. Don't change git config.

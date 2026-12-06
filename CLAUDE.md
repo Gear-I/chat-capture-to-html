@@ -96,7 +96,10 @@ on real captures.
    The one exception is the author line at the bottom of the README
    ("Author: Dielle De Noon (@Gear-I), with Claude"), which the owner
    chose; keep it as it is.
-4. Open pull requests as drafts. The repository owner marks them ready
-   and merges.
+4. Open pull requests as ready for review, not as drafts. After opening
+   one, request a Greptile review of it (Greptile's `trigger_code_review`
+   tool, or `/greptile:review` on the branch), then report its findings
+   and address the valid ones before the PR is merged. The repository
+   owner merges.
 5. GitHub Actions are pinned to full commit SHAs, with read-only
    `permissions` unless a job needs more.

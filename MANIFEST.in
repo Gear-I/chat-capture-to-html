@@ -1,0 +1,8 @@
+# The source package carries what the tests need to run from it alone:
+# the test fixture generator, the scripts and assets the tests read, and the
+# third-party notices.
+include THIRD_PARTY_NOTICES.md
+recursive-include tests *.py
+recursive-include scripts *.py *.sh
+recursive-include assets *
+global-exclude __pycache__ *.py[cod]

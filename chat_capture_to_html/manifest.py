@@ -21,7 +21,7 @@ from pathlib import Path
 from . import __version__
 from .software import manifest_entry
 
-SCHEMA_VERSION = "1.1"   # 1.1: "software"
+SCHEMA_VERSION = "1.2"   # 1.1: "software"; 1.2: "exports"
 
 
 def manifest_path(report: Path) -> Path:
@@ -39,7 +39,7 @@ def _sha256(path: Path | None) -> str | None:
         return None
 
 
-def build_manifest(res, options: list[str], report: Path) -> dict:
+def build_manifest(res, options: list[str], report: Path, exports=()) -> dict:
     """The manifest for the report ``report`` made from ``res`` with the
     command-line ``options``."""
     from .report import coverage_counts  # the same counts as the report's Coverage section
@@ -88,6 +88,7 @@ def build_manifest(res, options: list[str], report: Path) -> dict:
             "text_read": bool(res.text_read),
             "setup": [{"item": k, "value": v} for k, v in getattr(res, "ocr_setup", [])],
         },
+        "exports": [{"file": p.name, "sha256": sha} for p, sha in exports],
         "screenshots": shots,
         "hash_files_without_screenshot": orphans,
         "coverage": coverage_counts(res),
@@ -95,9 +96,9 @@ def build_manifest(res, options: list[str], report: Path) -> dict:
     }
 
 
-def write_manifest(res, options: list[str], report: Path) -> tuple[Path, str]:
+def write_manifest(res, options: list[str], report: Path, exports=()) -> tuple[Path, str]:
     """Write the manifest next to ``report``; return its path and SHA-256."""
     path = manifest_path(report)
-    data = json.dumps(build_manifest(res, options, report), ensure_ascii=False, indent=1).encode("utf-8")
+    data = json.dumps(build_manifest(res, options, report, exports), ensure_ascii=False, indent=1).encode("utf-8")
     path.write_bytes(data)
     return path, hashlib.sha256(data).hexdigest()

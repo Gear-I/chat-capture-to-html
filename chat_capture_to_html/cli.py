@@ -7,6 +7,7 @@ from pathlib import Path
 
 from . import __version__
 from .capture import HASH_OK, find_capture_folders, load_capture
+from .export import write_exports
 from .manifest import write_manifest
 from .ocr import OcrError, make_engine
 from .pipeline import build_chat
@@ -80,6 +81,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--diagnose", action="store_true",
                    help="print screen size, header/footer rows and how each screenshot was lined up "
                         "(numbers only, no message text), for sharing when something looks wrong")
+    p.add_argument("--export-json", action="store_true",
+                   help="also write every message to <report>.messages.json (IDs, text as read, screenshots, marks)")
+    p.add_argument("--export-csv", action="store_true",
+                   help="also write every message to <report>.messages.csv, one row per message")
     p.add_argument("-q", "--quiet", action="store_true")
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     a = p.parse_args(argv)
@@ -149,9 +154,11 @@ def main(argv: list[str] | None = None) -> int:
             n += 1
         res = build_chat(cap, engine, a.top, a.bottom, include_unverified=not a.verified_only, progress=lambda s: say("  " + s),
                          left=a.left, right=a.right)
-        # the manifest first, so the report can name it and its SHA-256
-        mpath, msha = write_manifest(res, options, target)
-        target.write_text(render(res, target, a.me, a.them or cap.chat, manifest=(mpath.name, msha)), encoding="utf-8")
+        # the exports, then the manifest (naming the exports), then the report (naming both, with SHA-256)
+        exports = write_exports(res, target, a.export_json, a.export_csv)
+        mpath, msha = write_manifest(res, options, target, exports)
+        target.write_text(render(res, target, a.me, a.them or cap.chat, manifest=(mpath.name, msha),
+                                 exports=[(p.name, sha) for p, sha in exports]), encoding="utf-8")
         if any(not i.used for i in res.shots):  # a screenshot left out (not decodable, other size, changed): CLAUDE.md 2.3
             worst = 2
         say(f"  {sum(1 for m in res.messages if m.kind == 'bubble')} messages -> {target}")

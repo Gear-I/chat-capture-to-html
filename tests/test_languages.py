@@ -92,6 +92,6 @@ def test_right_to_left_text_keeps_its_side(tmp_path, text):
     assert [m.side for m in res.messages if m.kind == "bubble"] == \
         [e["side"] for e in expected if e["side"] != "center"]                  # sides come from the layout
     page = render(res, tmp_path / "r.html", "Me", "Them")
-    bubbles = re.findall(r'<div class="msg (left|right)[^"]*" id="m\d+">.*?<div class="bubble"([^>]*)>([^<]*)', page)
+    bubbles = re.findall(r'<div class="msg (left|right)[^"]*" id="m\d+"[^>]*>.*?<div class="bubble"([^>]*)>([^<]*)', page)
     assert bubbles and all('dir="auto"' in attrs and text in body for _, attrs, body in bubbles)
     assert [side for side, _, _ in bubbles] == [m.side for m in res.messages if m.kind == "bubble"]

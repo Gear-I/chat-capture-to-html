@@ -208,6 +208,8 @@ py -m pip install .[test]
 py -m pytest
 ```
 
+The source package (`.tar.gz`) of a release holds the tests, `tests/make_fixture.py`, and the scripts and assets the tests read, so the same commands work in its unpacked folder. CI checks this on every change: it builds the source package, checks its contents with `scripts/check_sdist.py`, and runs the tests from it.
+
 Real capture data stays out of the repository (`screenshots/` is git-ignored).
 
 ## Checking a corpus of real captures

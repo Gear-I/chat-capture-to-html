@@ -166,7 +166,7 @@ Each message, and each line between messages (dates, notices), has an ID such as
 | `marks` | Seen in fewer screenshots than show its place, cut off (`top`, `bottom`), differs from its caption |
 | `captions` | UFADE accessibility captions matched to it, with the number of characters the OCR text differs by |
 
-The CSV has the same per row, with the screenshots joined by `;`. The text is exported exactly as read, so a message that starts with `=`, `+`, `-` or `@` can be taken for a formula by a spreadsheet: open the CSV through *Data → From Text/CSV* with the columns set to text, or use the JSON. Like the report, the exports hold the messages' text: keep them with the case material.
+The CSV has the same per row. The `screenshots` cell lists each screenshot as `#3 <file> sha256=… check=… box=x0,y0,x1,y1 complete=yes text_read_from=no`, joined by `; `; `id_from_file`, `id_from_sha256` and `id_from_box` say what the ID was worked out from, and each caption carries the number of characters it differs by. The text is exported exactly as read, so a message that starts with `=`, `+`, `-` or `@` can be taken for a formula by a spreadsheet: open the CSV through *Data → From Text/CSV* with the columns set to text, or use the JSON. Like the report, the exports hold the messages' text: keep them with the case material.
 
 ## The evidence manifest
 

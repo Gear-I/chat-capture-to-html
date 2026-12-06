@@ -44,6 +44,18 @@ def test_ids_repeat_across_runs_and_the_export_matches_the_report(tmp_path):
     assert [r["text"] for r in rows] == [r["text"] for r in first["messages"]]
     assert [r["side"] for r in rows] == [r["side"] for r in first["messages"]]
     assert (tmp_path / "a" / "chat.messages.csv").read_bytes().startswith(b"\xef\xbb\xbf")   # for Excel on Windows
+    for row, r in zip(rows, first["messages"]):                           # nothing the JSON has is lost
+        cell = row["screenshots"].split("; ")
+        assert len(cell) == len(r["screenshots"])
+        for c, s in zip(cell, r["screenshots"]):
+            assert f"sha256={s['sha256']}" in c and f"check={s['check']}" in c
+            assert f"box={','.join(map(str, s['box']))}" in c
+            assert f"complete={'yes' if s['complete'] else 'no'}" in c
+            assert f"text_read_from={'yes' if s['text_read_from'] else 'no'}" in c
+        assert row["id_from_sha256"] == r["id_from"]["sha256"]
+        assert row["id_from_box"] == ",".join(map(str, r["id_from"]["box"]))
+        for c in r["captions"]:
+            assert f"#{c['screenshot']} (differs by {c['differs_by_characters'] if c['differs_by_characters'] is not None else 'not compared'}): {c['text']}" in row["captions"]
 
     manifest = json.loads((tmp_path / "a" / "chat.manifest.json").read_text(encoding="utf-8"))
     for e in manifest["exports"]:                                          # the manifest and the report name both

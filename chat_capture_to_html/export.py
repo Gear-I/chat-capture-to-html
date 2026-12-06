@@ -101,7 +101,7 @@ def to_json(res, report: Path) -> bytes:
 
 CSV_COLUMNS = ["number", "id", "kind", "side", "name_read_from_screenshot", "text", "time_read_from_bubble",
                "ocr_confidence", "low_ocr_confidence", "gap_before", "screenshots", "text_read_from_file",
-               "text_read_from_sha256", "text_read_from_check", "id_from_file", "id_from_box",
+               "text_read_from_sha256", "text_read_from_check", "id_from_file", "id_from_sha256", "id_from_box",
                "seen_in_fewer_screenshots", "cut_off", "differs_from_caption", "captions"]
 
 
@@ -111,6 +111,12 @@ def _cell(v) -> str:
     if isinstance(v, bool):
         return "yes" if v else "no"
     return str(v)
+
+
+def _shot_cell(s: dict) -> str:
+    """One screenshot of a message, with everything the JSON has for it."""
+    return (f"#{s['number']} {s['file']} sha256={s['sha256']} check={s['check']} box={','.join(map(str, s['box']))} "
+            f"complete={_cell(s['complete'])} text_read_from={_cell(s['text_read_from']) or 'n/a'}")
 
 
 def to_csv(res) -> bytes:
@@ -124,11 +130,12 @@ def to_csv(res) -> bytes:
         w.writerow([_cell(x) for x in [
             r["number"], r["id"], r["kind"], r["side"], r["name_read_from_screenshot"], r["text"],
             r["time_read_from_bubble"], r["ocr_confidence"], r["low_ocr_confidence"], r["gap_before"],
-            ";".join(f"#{s['number']} {s['file']}" for s in r["screenshots"]),
-            tf and tf["file"], tf and tf["sha256"], tf and tf["check"], r["id_from"]["file"],
+            "; ".join(_shot_cell(s) for s in r["screenshots"]),
+            tf and tf["file"], tf and tf["sha256"], tf and tf["check"], r["id_from"]["file"], r["id_from"]["sha256"],
             ",".join(map(str, r["id_from"]["box"])),
             r["marks"]["seen_in_fewer_screenshots"], r["marks"]["cut_off"], r["marks"]["differs_from_caption"],
-            " | ".join(f"#{c['screenshot']}: {c['text']}" for c in r["captions"]),
+            " | ".join(f"#{c['screenshot']} (differs by {_cell(c['differs_by_characters']) or 'not compared'}): {c['text']}"
+                       for c in r["captions"]),
         ]])
     return ("﻿" + buf.getvalue()).encode("utf-8")
 

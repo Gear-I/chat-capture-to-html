@@ -98,9 +98,11 @@ on real captures.
    The one exception is the author line at the bottom of the README
    ("Author: Dielle De Noon (@Gear-I), with Claude"), which the owner
    chose; keep it as it is.
-4. Open pull requests as drafts. The repository owner marks them ready
-   and merges.
-5. Review the diff before opening a pull request: run `/greptile:review`
+4. Review the diff before opening a pull request: run `/greptile:review`
    where Greptile is set up, otherwise another code review of the change.
+5. Open pull requests as ready for review, not as drafts. After opening
+   one, request a Greptile review of the pull request (Greptile's
+   `trigger_code_review` tool), then report its findings and address the
+   valid ones before the PR is merged. The repository owner merges.
 6. GitHub Actions are pinned to full commit SHAs, with read-only
    `permissions` unless a job needs more.

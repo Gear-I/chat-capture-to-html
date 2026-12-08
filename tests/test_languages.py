@@ -1,7 +1,7 @@
 """OCR per language (issue #48) and right-to-left text in the report (#47).
 
-The language tests read invented chats in German, French, Spanish and
-Russian with Tesseract and measure the character error rate. They show the
+The language tests read invented chats in German, French, Spanish, Russian,
+Portuguese, Italian and Dutch with Tesseract and measure the character error rate. They show the
 logic works on synthetic screenshots in a clean font (CLAUDE.md 5), not how
 well real chats in these languages are read."""
 
@@ -23,7 +23,7 @@ from chat_capture_to_html.pipeline import build_chat  # noqa: E402
 from chat_capture_to_html.report import render  # noqa: E402
 
 INSTALLED = installed_languages() or []
-MAX_CER = 0.03  # measured 0.6-0.8 % on these chats with Tesseract 5.3.4; the rest is margin
+MAX_CER = 0.03  # measured 0-0.8 % on these chats with Tesseract 5.3.4; the rest is margin
 EMOJI = re.compile("[\U0001F300-\U0001FAFF]")
 
 
@@ -43,7 +43,7 @@ def _special(text: str) -> set[str]:
     return {c for c in EMOJI.sub("", text) if ord(c) > 127 and unicodedata.category(c)[0] in "LP"}
 
 
-@pytest.mark.parametrize("code", ["deu", "fra", "spa", "rus"])
+@pytest.mark.parametrize("code", ["deu", "fra", "spa", "rus", "por", "ita", "nld"])
 def test_chat_in_each_language_is_read(tmp_path, code):
     if code not in INSTALLED:
         pytest.skip(f"Tesseract language data '{code}' not installed")

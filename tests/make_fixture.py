@@ -102,6 +102,57 @@ CONVOS = {
         ("left", "Хорошо 👍 уже иду"),
         ("right", "Последнее сообщение в этом тестовом чате, ёлка."),
     ],
+    "por": [
+        ("date", "Segunda-feira, 3 de novembro"),
+        ("left", "Olá! Você está no escritório amanhã?"),
+        ("right", "Sim, a partir das 9h. Por quê?"),
+        ("left", "Levo os documentos para a verificação."),
+        ("left", "E a chave do armazém."),
+        ("right", "Ótimo, obrigado."),
+        ("right", "Pode também enviar a fatura de outubro? O total foi 1.284,50 €."),
+        ("left", "Claro, envio hoje à noite."),
+        ("date", "Terça-feira, 4 de novembro"),
+        ("left", "Estou a caminho, trânsito na A3. Uns 20 minutos de atraso."),
+        ("right", "Sem problema."),
+        ("left", "Obrigada! Bom dia a todos."),
+        ("right", "A reunião passou para a sala 4.12, até já."),
+        ("left", "Combinado 👍 já vou"),
+        ("right", "Última mensagem desta conversa, com açúcar e limões."),
+    ],
+    "ita": [
+        ("date", "Lunedì 3 novembre"),
+        ("left", "Ciao! Sei in ufficio domani?"),
+        ("right", "Sì, dalle 9. Perché?"),
+        ("left", "Porto i documenti per la verifica."),
+        ("left", "E la chiave del magazzino."),
+        ("right", "Perfetto, grazie."),
+        ("right", "Puoi anche mandare la fattura di ottobre? Il totale era 1.284,50 €."),
+        ("left", "Certo, la mando stasera."),
+        ("date", "Martedì 4 novembre"),
+        ("left", "Sono per strada, c'è traffico sulla A3. Circa 20 minuti di ritardo."),
+        ("right", "Nessun problema."),
+        ("left", "Grazie! Buona giornata a tutti."),
+        ("right", "La riunione è stata spostata nella sala 4.12, a più tardi."),
+        ("left", "Va bene 👍 arrivo"),
+        ("right", "Ultimo messaggio di questa chat, città e università."),
+    ],
+    "nld": [
+        ("date", "Maandag 3 november"),
+        ("left", "Hoi! Ben je morgen op kantoor?"),
+        ("right", "Ja, vanaf 9 uur. Hoezo?"),
+        ("left", "Ik breng de documenten voor de controle."),
+        ("left", "En de sleutel van het magazijn."),
+        ("right", "Prima, bedankt."),
+        ("right", "Kun je ook de factuur van oktober sturen? Het totaal was € 1.284,50."),
+        ("left", "Natuurlijk, ik stuur hem vanavond."),
+        ("date", "Dinsdag 4 november"),
+        ("left", "Ik ben onderweg, file op de A3. Ongeveer 20 minuten vertraging."),
+        ("right", "Geen probleem."),
+        ("left", "Bedankt! Fijne dag allemaal."),
+        ("right", "De vergadering is verplaatst naar zaal 4.12, tot straks."),
+        ("left", "Oké 👍 ik kom eraan"),
+        ("right", "Laatste bericht van dit gesprek, over de ruïne en het café."),
+    ],
 }
 
 
@@ -499,7 +550,7 @@ def make(out: Path, style: str, seed: int = 1, corrupt: bool = True, sidecar: st
     nearest the middle of the screenshot, in the form iOS uses ("Your Text
     Message, <text>, <time>" for the right-hand side, "Message, <text>, <time>"
     for the left). ``language`` picks the conversation: "deu" (German and
-    English, the default), "fra", "spa" or "rus" (see CONVOS)."""
+    English, the default), "fra", "spa", "rus", "por", "ita" or "nld" (see CONVOS)."""
     rnd = random.Random(seed)
     app = "WhatsApp" if style == "whatsapp" else "Messages"
     render_style = ("imessage-dark" if style.endswith("-dark")

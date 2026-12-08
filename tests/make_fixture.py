@@ -153,10 +153,169 @@ CONVOS = {
         ("left", "Oké 👍 ik kom eraan"),
         ("right", "Laatste bericht van dit gesprek, over de ruïne en het café."),
     ],
+    "ukr": [
+        ("date", "Понеділок, 3 листопада"),
+        ("left", "Привіт! Ти завтра в офісі?"),
+        ("right", "Так, з 9 години. А що?"),
+        ("left", "Я принесу документи для перевірки."),
+        ("left", "І ключ від складу."),
+        ("right", "Чудово, дякую."),
+        ("right", "Можеш також надіслати рахунок за жовтень? Разом було 1 284,50 €."),
+        ("left", "Звісно, надішлю сьогодні ввечері."),
+        ("date", "Вівторок, 4 листопада"),
+        ("left", "Я в дорозі, затор на трасі А3. Запізнюся хвилин на 20."),
+        ("right", "Без проблем."),
+        ("left", "Дякую! Усім гарного дня."),
+        ("right", "Зустріч перенесли до кімнати 4.12, побачимось там."),
+        ("left", "Добре 👍 вже йду"),
+        ("right", "Останнє повідомлення в цьому тестовому чаті, їжак і ґанок."),
+    ],
+    "ara": [
+        ("date", "الاثنين، 3 نوفمبر"),
+        ("left", "مرحبا! هل أنت في المكتب غدا؟"),
+        ("right", "نعم، من الساعة 9. لماذا؟"),
+        ("left", "سأحضر المستندات للمراجعة."),
+        ("left", "ومفتاح المستودع أيضا."),
+        ("right", "ممتاز، شكرا."),
+        ("right", "هل يمكنك أيضا إرسال فاتورة أكتوبر؟ كان المجموع 1284 دينارا."),
+        ("left", "بالتأكيد، سأرسلها هذا المساء."),
+        ("date", "الثلاثاء، 4 نوفمبر"),
+        ("left", "أنا في الطريق، والطريق مزدحم. سأتأخر حوالي 20 دقيقة."),
+        ("right", "لا مشكلة."),
+        ("left", "شكرا! يوما سعيدا للجميع."),
+        ("right", "تم نقل الاجتماع إلى الغرفة 12، أراك هناك."),
+        ("left", "حسنا 👍 أنا قادم"),
+        ("right", "آخر رسالة في هذه المحادثة التجريبية."),
+    ],
+    "heb": [
+        ("date", "יום שני, 3 בנובמבר"),
+        ("left", "היי! אתה במשרד מחר?"),
+        ("right", "כן, משעה 9. למה?"),
+        ("left", "אני מביא את המסמכים לבדיקה."),
+        ("left", "וגם את המפתח של המחסן."),
+        ("right", "מצוין, תודה."),
+        ("right", "תוכל לשלוח גם את החשבונית של אוקטובר? הסכום היה 1284 שקלים."),
+        ("left", "בטח, אשלח הערב."),
+        ("date", "יום שלישי, 4 בנובמבר"),
+        ("left", "אני בדרך, יש פקק בכביש. אאחר בערך 20 דקות."),
+        ("right", "אין בעיה."),
+        ("left", "תודה! יום טוב לכולם."),
+        ("right", "הפגישה עברה לחדר 12, נתראה שם."),
+        ("left", "בסדר 👍 אני בא"),
+        ("right", "ההודעה האחרונה בשיחת הניסיון הזאת."),
+    ],
+    "hin": [
+        ("date", "सोमवार, 3 नवंबर"),
+        ("left", "नमस्ते! क्या आप कल ऑफ़िस में हैं?"),
+        ("right", "हाँ, 9 बजे से। क्यों?"),
+        ("left", "मैं जाँच के लिए दस्तावेज़ लाऊँगा।"),
+        ("left", "और गोदाम की चाबी भी।"),
+        ("right", "बढ़िया, धन्यवाद।"),
+        ("right", "क्या आप अक्टूबर का बिल भी भेज सकते हैं? कुल 1284 रुपये था।"),
+        ("left", "ज़रूर, आज शाम भेज दूँगा।"),
+        ("date", "मंगलवार, 4 नवंबर"),
+        ("left", "मैं रास्ते में हूँ, सड़क पर जाम है। लगभग 20 मिनट देर होगी।"),
+        ("right", "कोई बात नहीं।"),
+        ("left", "धन्यवाद! सबका दिन शुभ हो।"),
+        ("right", "बैठक कमरा 12 में होगी, वहीं मिलते हैं।"),
+        ("left", "ठीक है 👍 आ रहा हूँ"),
+        ("right", "इस टेस्ट चैट का आख़िरी संदेश।"),
+    ],
+    "chi_sim": [
+        ("date", "11月3日 星期一"),
+        ("left", "你好！你明天在办公室吗？"),
+        ("right", "在，九点以后。怎么了？"),
+        ("left", "我带审核用的文件过来。"),
+        ("left", "还有仓库的钥匙。"),
+        ("right", "太好了，谢谢。"),
+        ("right", "你也能把十月的发票发给我吗？总额是1284元。"),
+        ("left", "当然，我今晚发给你。"),
+        ("date", "11月4日 星期二"),
+        ("left", "我在路上，高速公路堵车了。大概晚到二十分钟。"),
+        ("right", "没问题。"),
+        ("left", "谢谢！祝大家今天愉快。"),
+        ("right", "会议改到十二号会议室了，待会儿见。"),
+        ("left", "好的 👍 马上到"),
+        ("right", "这是测试聊天的最后一条消息。"),
+    ],
+    "chi_tra": [
+        ("date", "11月3日 星期一"),
+        ("left", "你好！你明天在辦公室嗎？"),
+        ("right", "在，九點以後。怎麼了？"),
+        ("left", "我帶審核用的文件過來。"),
+        ("left", "還有倉庫的鑰匙。"),
+        ("right", "太好了，謝謝。"),
+        ("right", "你也能把十月的發票寄給我嗎？總額是1284元。"),
+        ("left", "當然，我今晚寄給你。"),
+        ("date", "11月4日 星期二"),
+        ("left", "我在路上，高速公路塞車了。大概晚到二十分鐘。"),
+        ("right", "沒問題。"),
+        ("left", "謝謝！祝大家今天愉快。"),
+        ("right", "會議改到十二號會議室了，待會兒見。"),
+        ("left", "好的 👍 馬上到"),
+        ("right", "這是測試聊天的最後一則訊息。"),
+    ],
+    "jpn": [
+        ("date", "11月3日（月）"),
+        ("left", "こんにちは！明日はオフィスにいますか？"),
+        ("right", "はい、9時からいます。どうしてですか？"),
+        ("left", "確認用の書類を持っていきます。"),
+        ("left", "それと倉庫の鍵も。"),
+        ("right", "いいですね、ありがとう。"),
+        ("right", "10月の請求書も送ってもらえますか？合計は1284円でした。"),
+        ("left", "もちろん、今夜送ります。"),
+        ("date", "11月4日（火）"),
+        ("left", "今向かっています。高速道路が渋滞で、20分ほど遅れます。"),
+        ("right", "大丈夫です。"),
+        ("left", "ありがとう！皆さん良い一日を。"),
+        ("right", "会議は12号室に変更になりました。後ほど。"),
+        ("left", "了解 👍 すぐ行きます"),
+        ("right", "このテスト用チャットの最後のメッセージです。"),
+    ],
+    "kor": [
+        ("date", "11월 3일 월요일"),
+        ("left", "안녕하세요! 내일 사무실에 계세요?"),
+        ("right", "네, 9시부터 있어요. 왜요?"),
+        ("left", "검토할 서류를 가져갈게요."),
+        ("left", "창고 열쇠도요."),
+        ("right", "좋아요, 고마워요."),
+        ("right", "10월 청구서도 보내 줄 수 있어요? 합계는 1284원이었어요."),
+        ("left", "물론이죠, 오늘 저녁에 보낼게요."),
+        ("date", "11월 4일 화요일"),
+        ("left", "가는 중이에요. 도로가 막혀서 20분쯤 늦을 것 같아요."),
+        ("right", "괜찮아요."),
+        ("left", "고마워요! 모두 좋은 하루 보내세요."),
+        ("right", "회의는 12호실로 옮겼어요. 이따 봐요."),
+        ("left", "알겠어요 👍 지금 가요"),
+        ("right", "이 테스트 채팅의 마지막 메시지입니다."),
+    ],
 }
 
 
-def font(size):
+# Fonts for scripts DejaVu Sans does not cover: (file names to try, index in a .ttc collection).
+# DejaVu Sans covers Latin, Cyrillic, Arabic and Hebrew, with digits and punctuation.
+_CJK = ("NotoSansCJK-Regular.ttc", "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc")
+SCRIPT_FONTS = {
+    "hin": (("NotoSansDevanagari-Regular.ttf", "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf"), 0),
+    "jpn": (_CJK, 0),
+    "kor": (_CJK, 1),
+    "chi_sim": (_CJK, 2),
+    "chi_tra": (_CJK, 3),
+}
+
+
+RTL = {"ara", "heb"}  # written right to left
+
+
+def font(size, language="deu"):
+    if language in SCRIPT_FONTS:
+        names, index = SCRIPT_FONTS[language]
+        for name in names:
+            try:
+                return ImageFont.truetype(name, size, index=index)
+            except OSError:
+                continue
+        raise OSError(f"no font for {language!r} installed (tried {', '.join(names)})")
     for name in ("DejaVuSans.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "arial.ttf", "segoeui.ttf"):
         try:
             return ImageFont.truetype(name, size)
@@ -165,15 +324,33 @@ def font(size):
     return ImageFont.load_default(size)
 
 
+def has_font(language: str) -> bool:
+    """Whether a font that can draw ``language``'s test chat is installed."""
+    try:
+        font(20, language)
+    except OSError:
+        return False
+    return True
+
+
 def wrap(draw, text, f, maxw):
+    """Break ``text`` into lines no wider than ``maxw``: at spaces, and inside a
+    word only where it is wider than a line on its own (Chinese and Japanese
+    are written without spaces)."""
     lines, cur = [], ""
     for word in text.split():
         t = (cur + " " + word).strip()
         if draw.textlength(t, font=f) <= maxw:
             cur = t
-        else:
+            continue
+        if cur:
             lines.append(cur)
-            cur = word
+        cur = ""
+        for ch in word:
+            if cur and draw.textlength(cur + ch, font=f) > maxw:
+                lines.append(cur)
+                cur = ""
+            cur += ch
     lines.append(cur)
     return lines
 
@@ -211,7 +388,7 @@ def render_chat(style, rounds=1, pictures=False, ghost=False, photo=False, long=
     fg = {"left": (17, 27, 33) if wa else (255, 255, 255) if dark else (0, 0, 0),
           "right": (17, 27, 33) if wa else (255, 255, 255)}
     meta_fg = (142, 142, 147) if dark else (102, 102, 110)
-    f, fs = font(51), font(36)
+    f, fs = font(51, language), font(36, language)
     tall = Image.new("RGB", (W, 6000 * rounds + (3000 if long else 0)), bg)
     d = ImageDraw.Draw(tall)
     y, prev, expected = 40, None, []
@@ -266,12 +443,14 @@ def render_chat(style, rounds=1, pictures=False, ghost=False, photo=False, long=
         bh = len(lines) * 62 + 52
         x0 = 40 if kind == "left" else W - 40 - bw
         d.rounded_rectangle((x0, y, x0 + bw, y + bh), 48, fill=col[kind])
-        for i, l in enumerate(lines):
-            d.text((x0 + 36, y + 22 + i * 62), l, font=f, fill=fg[kind])
+        for i, l in enumerate(lines):  # right-to-left lines start at the bubble's right edge, as on iOS
+            lx = x0 + bw - 36 - (150 if wa else 0) - d.textlength(l, font=f) if language in RTL else x0 + 36
+            d.text((lx, y + 22 + i * 62), l, font=f, fill=fg[kind])
         if wa:
             d.text((x0 + bw - 130, y + bh - 56), stamp, font=fs, fill=(102, 119, 129))
-        expected.append({"side": kind, "text": " ".join(lines), "time": stamp if wa else None})
-        bubbles.append((y, y + bh, kind, " ".join(lines)))
+        said = " ".join(text.split())  # as written: lines broken inside a word are not joined with a space
+        expected.append({"side": kind, "text": said, "time": stamp if wa else None})
+        bubbles.append((y, y + bh, kind, said))
         if bh > H:
             long_box = (y, y + bh)
         y += bh
@@ -550,7 +729,9 @@ def make(out: Path, style: str, seed: int = 1, corrupt: bool = True, sidecar: st
     nearest the middle of the screenshot, in the form iOS uses ("Your Text
     Message, <text>, <time>" for the right-hand side, "Message, <text>, <time>"
     for the left). ``language`` picks the conversation: "deu" (German and
-    English, the default), "fra", "spa", "rus", "por", "ita" or "nld" (see CONVOS)."""
+    English, the default), "fra", "spa", "rus", "por", "ita", "nld", "ukr", "ara",
+    "heb", "hin", "chi_sim", "chi_tra", "jpn" or "kor" (see CONVOS); the last five
+    need their fonts (see SCRIPT_FONTS)."""
     rnd = random.Random(seed)
     app = "WhatsApp" if style == "whatsapp" else "Messages"
     render_style = ("imessage-dark" if style.endswith("-dark")

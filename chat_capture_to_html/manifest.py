@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import __version__
-from .capture_run import check_run
+from .capture_run import check_run, run_warning
 from .software import manifest_entry
 
 SCHEMA_VERSION = "1.3"   # 1.1: "software"; 1.2: "exports"; 1.3: "capture_run"
@@ -69,6 +69,7 @@ def build_manifest(res, options: list[str], report: Path, exports=()) -> dict:
             "skip_reason": None if info.used else (info.skip_reason or "not used"),
             "accessibility_caption": bool(getattr(s, "caption", None)),
         })
+    run = check_run(res)
     orphans = [{"file": p.name, "sha256": _sha256(p)} for p in cap.orphan_hash_files]
     return {
         "schema_version": SCHEMA_VERSION,
@@ -93,8 +94,8 @@ def build_manifest(res, options: list[str], report: Path, exports=()) -> dict:
         "screenshots": shots,
         "hash_files_without_screenshot": orphans,
         "coverage": coverage_counts(res),
-        "capture_run": check_run(res).to_dict(),
-        "warnings": list(res.warnings),
+        "capture_run": run.to_dict(),
+        "warnings": list(res.warnings) + ([run_warning(run)] if run_warning(run) else []),
     }
 
 

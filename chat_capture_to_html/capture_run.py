@@ -137,7 +137,8 @@ def check_run(res) -> RunCheck:
         if len(idx) < 2:
             continue
         same_second = (t.microsecond == 0 and all(shots[i].taken is not None for i in idx)
-                       and len({shots[i].taken for i in idx}) == 1)
+                       and len({shots[i].taken for i in idx}) == 1
+                       and len({shots[i].seq for i in idx}) == len(idx))
         if same_second:
             rc.notes.append(f"{_nums(idx)} have the same record time ({t:%H:%M:%S} UTC), recorded to the second; "
                             "their file names give the same second and number them (_1, _2, ...), which sets "
@@ -188,19 +189,26 @@ def check_run(res) -> RunCheck:
     if steps:
         ups = sum(1 for _, _, d in steps if d < 0)
         downs = len(steps) - ups
-        seen = "up" if ups > downs else "down" if downs > ups else None
-        if rc.direction in ("up", "down") and seen and seen != rc.direction:
-            find(Finding("alignment", [],
+        # the recorded direction where there is one; else the way most steps go
+        ref = (rc.direction if rc.direction in ("up", "down")
+               else "up" if ups > downs else "down" if downs > ups else None)
+        against = [(i, j, d) for i, j, d in steps if (d < 0) != (ref == "up")] if ref else []
+        if rc.direction in ("up", "down") and 2 * len(against) > len(steps):
+            seen = "down" if ref == "up" else "up"
+            nums = sorted({n for i, j, _ in against for n in (j + 1, i + 1)})
+            find(Finding("alignment", nums,
                          f"The screenshots line up as a capture scrolling {seen} (towards "
-                         f"{'older' if seen == 'up' else 'newer'} messages) in {max(ups, downs)} of {len(steps)} "
-                         f"steps, but the .case.json files record “{rc.direction}”."))
-        if seen:
-            for i, j, d in steps:
-                if (d < 0) != (seen == "up"):
-                    find(Finding("alignment", [j + 1, i + 1],
-                                 f"#{i + 1} sits {'above' if d < 0 else 'below'} #{j + 1} in the chat, against the "
-                                 f"run's direction ({seen}): the screenshots' order and their content disagree "
-                                 "here."))
+                         f"{'older' if seen == 'up' else 'newer'} messages) in {len(against)} of {len(steps)} "
+                         f"steps, but the .case.json files record \u201c{rc.direction}\u201d: "
+                         + "; ".join(f"#{i + 1} {'above' if d < 0 else 'below'} #{j + 1}" for i, j, d in against)
+                         + "."))
+        else:
+            for i, j, d in against:
+                find(Finding("alignment", [j + 1, i + 1],
+                             f"#{i + 1} sits {'above' if d < 0 else 'below'} #{j + 1} in the chat, against the "
+                             + (f"recorded direction (\u201c{ref}\u201d)" if ref == rc.direction else
+                                f"way most screenshots line up ({ref})")
+                             + ": the screenshots' order and their content disagree here."))
 
     # file-name time (local) minus record time (UTC)
     offs = [(i, (shots[i].taken - shots[i].captured_utc.replace(tzinfo=None)).total_seconds())

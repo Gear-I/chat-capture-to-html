@@ -160,3 +160,46 @@ def test_report_says_when_the_check_cannot_run(tmp_path):
     assert "needs the .case.json files" in section
     m = json.loads(out.with_name("report.manifest.json").read_text(encoding="utf-8"))
     assert m["capture_run"]["checked"] is False and m["capture_run"]["findings"] == []
+
+
+def _placed(ys, direction="up"):
+    """A fake run whose screenshots are lined up at these positions, each
+    matched with the one before it."""
+    res = _fake(range(0, 2 * len(ys), 2), direction=direction)
+    res.shots = [SimpleNamespace(placement=SimpleNamespace(segment=0, y=y, matched_with=i - 1 if i else None))
+                 for i, y in enumerate(ys)]
+    return res
+
+
+def test_a_step_against_the_recorded_direction_is_named_even_when_steps_are_even():
+    rc = check_run(_placed([0, -100, 0]))  # one step up, one down; recorded "up"
+    al = [f for f in rc.findings if f.kind == "alignment"]
+    assert len(al) == 1 and al[0].shots == [2, 3] and "#3 sits below #2" in al[0].text
+
+
+def test_most_steps_against_the_record_give_one_finding_naming_them():
+    rc = check_run(_placed([0, 100, 200, 300, 200]))  # three steps down, one up; recorded "up"
+    al = [f for f in rc.findings if f.kind == "alignment"]
+    assert len(al) == 1 and al[0].shots == [1, 2, 3, 4]
+    assert "scrolling down" in al[0].text and "#4 below #3" in al[0].text and "#5" not in al[0].text
+
+
+def test_steps_with_the_record_give_no_finding():
+    assert check_run(_placed([300, 200, 100, 0])).findings == []
+
+
+def test_equal_times_and_numbers_in_one_second_are_not_settled():
+    res = _fake([0, 0, 2])
+    for s in res.capture.shots:
+        s.seq = 1  # two renamed or combined files: same time, same suffix
+    rc = check_run(res)
+    assert [f.kind for f in rc.findings] == ["same-time"] and rc.notes == []
+
+
+def test_manifest_warnings_include_the_capture_run(tmp_path):
+    folder = make_fixture.make(tmp_path / "in", "imessage", sidecar="case", corrupt=False)
+    _edit_case(sorted(folder.glob("*.case.json"))[1], direction="down")
+    out = tmp_path / "out" / "report.html"
+    cli.main([str(tmp_path / "in"), "-o", str(out), "--no-ocr", "-q"])
+    m = json.loads(out.with_name("report.manifest.json").read_text(encoding="utf-8"))
+    assert any("finding(s) in the capture run" in w for w in m["warnings"])

@@ -7,6 +7,7 @@ from pathlib import Path
 
 from . import __version__
 from .capture import HASH_OK, find_capture_folders, load_capture
+from .capture_run import check_run
 from .export import write_exports
 from .manifest import write_manifest
 from .ocr import OcrError, make_engine
@@ -171,6 +172,11 @@ def main(argv: list[str] | None = None) -> int:
         n_doubt = sum(1 for m in res.messages if m.doubt)
         if n_doubt:
             say(f"  ! {n_doubt} message(s) found in fewer screenshots than show their place; marked in the report")
+        run = check_run(res)
+        if not run.checked:
+            say("  capture run not checked: no .case.json record times (see the report)")
+        for f in run.findings:
+            say(f"  ! capture run: {f.text}")
         for w in res.warnings:
             if not w.startswith("OCR: "):  # printed once at the start; the report lists them too
                 say(f"  ! {w}")

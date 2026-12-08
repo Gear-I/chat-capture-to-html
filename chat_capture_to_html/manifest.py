@@ -5,7 +5,7 @@ The manifest lists the tool and its options, the software it ran with, the OCR s
 with its computed and recorded SHA-256, where the recorded value came from,
 the SHA-256 of each hash file (.txt, .case.json), the check result and whether
 the screenshot was used or skipped (and why), hash files without a screenshot,
-and the coverage counts. The report names the manifest and its SHA-256.
+the coverage counts and the capture-run check. The report names the manifest and its SHA-256.
 
 The format is versioned by ``schema_version``; fields are only ever added
 within a major version. See the README, "The evidence manifest".
@@ -19,9 +19,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import __version__
+from .capture_run import check_run
 from .software import manifest_entry
 
-SCHEMA_VERSION = "1.2"   # 1.1: "software"; 1.2: "exports"
+SCHEMA_VERSION = "1.3"   # 1.1: "software"; 1.2: "exports"; 1.3: "capture_run"
 
 
 def manifest_path(report: Path) -> Path:
@@ -92,6 +93,7 @@ def build_manifest(res, options: list[str], report: Path, exports=()) -> dict:
         "screenshots": shots,
         "hash_files_without_screenshot": orphans,
         "coverage": coverage_counts(res),
+        "capture_run": check_run(res).to_dict(),
         "warnings": list(res.warnings),
     }
 

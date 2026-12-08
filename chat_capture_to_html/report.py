@@ -10,12 +10,14 @@ import base64
 import html
 import json
 import os
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import quote
 
 from . import __version__
 from .capture import HASH_OK
+from .capture_run import PAUSE_FACTOR, PAUSE_MIN, check_run, duration, run_warning, signed_hours
 from .export import LOW_CONF, message_ids
 from .pipeline import ChatResult
 from .software import rows as software_rows
@@ -187,6 +189,9 @@ def render(res: ChatResult, out_path: Path, me: str, them: str, manifest: tuple[
                           "they may not be messages (for example parts of an animated picture) and are marked.")
     if mixed:
         warn_items.append("A bubble colour appears on both sides; check sender attribution against the screenshots.")
+    run = check_run(res)
+    if run_warning(run):
+        warn_items.append(run_warning(run))
     warns = "".join(f"<li>{e(w)}</li>" for w in warn_items)
     devs = cap.devices
     devices_html = "".join(
@@ -281,6 +286,7 @@ tr.bad td{{color:var(--bad)}}
 </dl></div>
 {f'<h2>Warnings</h2><div class="card warns"><ul>{warns}</ul></div>' if warns else ""}
 {_coverage(res, shots, e)}
+{_capture_run(run, e)}
 <h2>Chat</h2>
 <p class="foot">{"Text is machine-read (OCR) and can contain errors: the screenshot is the evidence." if res.text_read else "No text was machine-read: each message is the original screenshot, shown through a window around the bubble."} Click a <b>#n</b> screenshot link to see where the message is in that shot; hover it for the file name and SHA-256.{" Times shown were split off the end of each bubble." if res.bubble_times_stripped else ""}</p>
 <div class="chat">
@@ -378,6 +384,32 @@ def _coverage(res, shots, e) -> str:
             '<p class="foot">These counts describe what the screenshots show. A part of the chat that was never '
             'captured cannot be counted, so the report gives no share of the whole chat: gaps and marks show where '
             'it may be incomplete.</p></div>')
+
+
+def _capture_run(rc, e) -> str:
+    """The report's Capture run section: the .case.json records checked
+    against each other, the file names and the way the screenshots line up."""
+    def linked(text):  # "#3" -> a link to that screenshot's row
+        return re.sub(r"#(\d+)", r'<a href="#shot\1">#\1</a>', e(text))
+
+    if not rc.checked:
+        return f'<h2>Capture run</h2><div class="card"><p class="foot">{e(rc.reason)}</p></div>'
+    rows = [("Record times", f"{rc.with_record} screenshot(s), {e(rc.first)} – {e(rc.last)}"),
+            ("Usual interval", (f"{duration(rc.median_interval)} (median); a pause is flagged above "
+                                f"{duration(rc.pause_threshold)}") if rc.median_interval is not None else "—"),
+            ("Direction", e(rc.direction) if rc.direction else "not recorded"),
+            ("File name − record", "—" if rc.offset is None else
+             f"{signed_hours(rc.offset)} (the file names' local time against UTC)")]
+    body = "".join(f"<dt>{e(k)}</dt><dd>{v}</dd>" for k, v in rows)
+    found = ("<ul>" + "".join(f'<li class="bad">{linked(f.text)}</li>' for f in rc.findings) + "</ul>"
+             if rc.findings else "<p>No findings: the records, the file names and the way the screenshots line up "
+                                 "agree.</p>")
+    notes = "".join(f'<p class="foot">{linked(n)}</p>' for n in rc.notes)
+    return ('<h2>Capture run</h2><div class="card"><dl>' + body + "</dl>" + found + notes
+            + '<p class="foot">From the .case.json file next to each screenshot. This check only reports: no '
+              "screenshot is reordered or left out because of it. A pause is flagged when it is longer than "
+              f"{duration(PAUSE_MIN)} and {PAUSE_FACTOR:g} times the usual interval; it is a reason to look at "
+              "those screenshots, not proof that anything is missing.</p></div>")
 
 
 def _caption_check(diff) -> str:

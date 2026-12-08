@@ -144,6 +144,21 @@ When a capture has these files:
 
 Captures with only `.txt` files work as before.
 
+## The capture run
+
+When a capture has `.case.json` files, the report's *Capture run* section checks the records against each other, against the file names and against the way the screenshots line up. It lists:
+
+- two consecutive screenshots that the record times and the file names put in different orders;
+- screenshots with the same record time. Records written to the second, whose file names give the same second and number them (`_1`, `_2`, as UFADE does), are noted but not counted: the file names set their order;
+- a pause between two consecutive record times longer than 30 seconds and longer than 10 times the run's median interval, with its length;
+- `.case.json` files that record different capture directions;
+- screenshots that line up against the recorded direction: with `up` (towards older messages) each screenshot should sit above the one before it in the chat, with `down` below it. When most of them line up the other way, that is one finding;
+- a screenshot whose file-name time (the device's local time) minus its record time (UTC) differs by more than 2 seconds from the others'. A constant difference is just the time zone and is shown, not flagged.
+
+Each finding names its screenshots, linked to their rows in the screenshot table, and the number of findings is in the warnings and printed by the tool. The manifest holds the same results (`capture_run`). The check only reports: it never reorders, drops or changes a screenshot. A time jump is a reason to look at those screenshots, not proof that anything is missing: the device may have been slow, or the examiner paused the run.
+
+A capture with only `.txt` files (UFADE before 1.0.6) has no record times; the section then says that the check needs the `.case.json` files.
+
 ## Message IDs and export
 
 Each message, and each line between messages (dates, notices), has an ID such as `M-3f9a12c4be07`, shown in the report next to its number. The number (#1, #2, …) is only its place in this report. The ID is worked out from the evidence: the SHA-256 of the screenshot the text was read from (with `--no-ocr`, the one it is shown from) and the message's box in that screenshot. The same screenshots, run with the same settings, give the same IDs; a changed screenshot, or a setting that moves the boxes (such as `--top`), gives others. The export names what each ID was worked out from (`id_from`).
@@ -172,7 +187,7 @@ The CSV has the same per row. The `screenshots` cell lists each screenshot as `#
 
 Every report gets a manifest next to it: `report.html` → `report.manifest.json`, in the reports folder and never in the capture folder. It is a machine-readable record of what the report was made from. The report's header names the manifest and gives its SHA-256, so a changed manifest can be noticed.
 
-The manifest is UTF-8 JSON. Its format is versioned by `schema_version` (now `1.2`; 1.1 added `software`, 1.2 `exports`): within a major version, fields are only added, never renamed or removed.
+The manifest is UTF-8 JSON. Its format is versioned by `schema_version` (now `1.3`; 1.1 added `software`, 1.2 `exports`, 1.3 `capture_run`): within a major version, fields are only added, never renamed or removed.
 
 | Field | |
 |---|---|
@@ -188,6 +203,7 @@ The manifest is UTF-8 JSON. Its format is versioned by `schema_version` (now `1.
 | `screenshots` | One entry per screenshot, in report order (see below) |
 | `hash_files_without_screenshot` | `.txt` and `.case.json` files with no PNG: `file` and `sha256` |
 | `coverage` | The counts of the report's Coverage section; lists hold message or screenshot numbers. `low_ocr_confidence` is `null` with `--no-ocr` |
+| `capture_run` | The capture-run check: `checked` (and `reason` when it could not run), `screenshots_with_record_time`, `first_record_utc`, `last_record_utc`, `median_interval_seconds`, `pause_threshold_seconds`, `direction`, `file_name_minus_record_seconds`, `findings` (`kind`, `screenshots` by number, `text`) and `notes` |
 | `warnings` | The report's warnings, as text |
 
 Each entry in `screenshots`:

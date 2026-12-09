@@ -64,3 +64,16 @@ def test_nothing_read_at_any_size_stays_unread(tmp_path):
     bubbles = [m for m in res.messages if m.kind == "bubble"]
     assert bubbles and all(m.lines == ["[no text recognised — open the screenshot]"] for m in bubbles)
     assert not any(m.read_smaller for m in res.messages)
+
+
+def test_only_rows_read_at_half_size_are_marked():
+    """One row read at full size and another only at half size: only the second is marked."""
+    import numpy as np
+    from chat_capture_to_html.pipeline import _read_missed
+
+    img = np.full((300, 400, 3), 255, np.uint8)
+    img[40:60, 20:300] = 0      # short row: 96 px tall once prepared, read at full size
+    img[150:210, 20:300] = 0    # tall row: 176 px at full size, 100 px at half size
+    found, halved = _read_missed(_SmallOnly(120), img, (255, 255, 255), 2, [], 50, 100)
+    assert len(found) == 2
+    assert halved == [found[1]]

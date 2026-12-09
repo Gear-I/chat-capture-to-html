@@ -308,7 +308,7 @@ def build_chat(cap: Capture, engine, top: int | None = None, bottom: int | None 
         else:
             chosen = members
         got: list[tuple[float, Line, float, float]] = []  # (gy mid, line, gy0, gy1)
-        read_smaller = False
+        halved_ids: set[int] = set()  # lines read at half size
         for a in (chosen if engine is not None else []):
             k, b, _, g0, _ = inst[a]
             crop = bands[k][b.y0:b.y1, b.x0:b.x1]
@@ -317,7 +317,7 @@ def build_chat(cap: Capture, engine, top: int | None = None, bottom: int | None 
             if b.outside is not None:
                 plain[b.outside] = b.color  # rounded corners and neighbours are not ink
             missed, halved = _read_missed(engine, plain, b.color, scale, lines, min_conf * 0.6, 0.08 * W, pad=12)
-            read_smaller = read_smaller or halved
+            halved_ids |= {id(l) for l in halved}
             for l in lines + missed:
                 if not _good(l, min_conf * 0.6):
                     continue
@@ -341,7 +341,7 @@ def build_chat(cap: Capture, engine, top: int | None = None, bottom: int | None 
                       lines=[g[1].text for g in kept],
                       conf=float(np.mean([g[1].conf for g in kept])) if kept else 0.0,
                       sources=sources, text_from=sorted({idx[inst[a][0]] for a in chosen}),
-                      read_smaller=read_smaller and bool(kept))
+                      read_smaller=any(id(g[1]) in halved_ids for g in kept))
         # Is each end of the message in some screenshot? One of the pieces that
         # reach furthest up (down) must show where the bubble ends. A message
         # taller than the screen, which UFADE's scrolling can jump past, may
@@ -387,7 +387,7 @@ def build_chat(cap: Capture, engine, top: int | None = None, bottom: int | None 
             lines = _join_rows(engine.read(_prep(inner, bg, scale, pad=0), block=False))
             missed, halved = _read_missed(engine, inner, bg, scale, lines, min_conf, 0.08 * W)
             lines += missed
-            smaller = missed if halved else []
+            smaller = halved
         smaller = {(l.y0, l.y1) for l in smaller}  # rows read at half size
         lines = [Line(l.text, l.conf, l.x0 + cx0 * scale, l.y0, l.x1 + cx0 * scale, l.y1) for l in lines]
         pl = places[k]
@@ -634,7 +634,7 @@ def _inside_picture(b: Bubble, boxes, top: int, band: np.ndarray, bg) -> bool:
 
 
 def _read_missed(engine, inner: np.ndarray, bg, scale: int, lines: list[Line], min_conf: float,
-                 max_h: float, margin: int = 8, pad: int = 0) -> tuple[list[Line], bool]:
+                 max_h: float, margin: int = 8, pad: int = 0) -> tuple[list[Line], list[Line]]:
     """Rows of text that reading a whole bubble, or the whole strip between
     bubbles, left out. Each row of ink that no read line covers is read once
     more on its own: at full size, then at half size. Some models (Tesseract's
@@ -642,12 +642,13 @@ def _read_missed(engine, inner: np.ndarray, bg, scale: int, lines: list[Line], m
     large. Only a reading that passes ``min_conf`` is kept. Ink taller than
     ``max_h`` is no line of text (a picture, a sticker) and is left alone.
     Returns the lines, in the coordinates of reading ``inner`` at ``scale``
-    with ``pad``, and whether any was read at half size."""
+    with ``pad``, and the ones among them that were read at half size."""
     rows: dict[tuple[int, int], list[int]] = {}
     for x0, y0, x1, y1 in _ink_lines(inner, bg):  # the pieces of one row form one crop
         r = rows.setdefault((y0, y1), [x0, x1])
         r[0], r[1] = min(r[0], x0), max(r[1], x1)
-    found, halved = [], False
+    found: list[Line] = []
+    halved: list[Line] = []
     for (y0, y1), (x0, x1) in sorted(rows.items()):
         if y1 - y0 > max_h:
             continue
@@ -658,9 +659,11 @@ def _read_missed(engine, inner: np.ndarray, bg, scale: int, lines: list[Line], m
             got = [l for l in _join_rows(engine.read(_prep(_halve(crop) if half else crop, bg, scale), block=True))
                    if _good(l, min_conf)]
             if got:
-                found.append(Line(" ".join(l.text for l in got), float(np.mean([l.conf for l in got])),
-                                  x0 * scale + pad, y0 * scale + pad, x1 * scale + pad, y1 * scale + pad))
-                halved = halved or half
+                line = Line(" ".join(l.text for l in got), float(np.mean([l.conf for l in got])),
+                            x0 * scale + pad, y0 * scale + pad, x1 * scale + pad, y1 * scale + pad)
+                found.append(line)
+                if half:
+                    halved.append(line)
                 break
     return found, halved
 

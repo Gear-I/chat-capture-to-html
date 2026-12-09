@@ -44,10 +44,10 @@ def _special(text: str) -> set[str]:
 
 
 # Arabic is read with its own data only: with English added, Tesseract reads some Arabic words as Latin
-# letters. Its limit is what was measured (#82): Tesseract's Arabic data reads the Arabic comma as "," or ".",
-# drops some final full stops and one word; at most 3 % for every other language.
+# letters. Its limit is above what was measured (#82): Tesseract's Arabic data reads the Arabic comma as ","
+# or "." and drops some final full stops and letters; at most 3 % for every other language.
 LANGS = {"ara": "ara"}
-LIMITS = {"ara": 0.08}  # measured 5.9 % with Tesseract 5.3.4
+LIMITS = {"ara": 0.06}  # measured 3.2 % with Tesseract 5.3.4 and 5.5.0
 
 
 @pytest.mark.parametrize("code", ["deu", "fra", "spa", "rus", "por", "ita", "nld", "ukr", "heb", "hin", "ara"])

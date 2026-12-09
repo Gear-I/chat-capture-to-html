@@ -53,7 +53,7 @@ class Message:
     cut: str = ""                # "top", "bottom" or "top and bottom": that edge of the message is in no screenshot
     captions: list[tuple[int, str]] = field(default_factory=list)  # (shot, UFADE caption) whose text is this message's
     caption_diff: dict[int, int] = field(default_factory=dict)  # shot -> characters the OCR text differs from that caption
-    read_smaller: bool = False   # nothing was read at full size; the text was read from the bubble at half size
+    read_smaller: bool = False   # nothing was read at full size; some of the text was read at a smaller size
 
     @property
     def text(self) -> str:
@@ -109,11 +109,14 @@ def _prep(crop: np.ndarray, fill: tuple[int, int, int], scale: int, pad: int = 1
     return np.pad(gray, pad, constant_values=bgval)
 
 
-def _halve(crop: np.ndarray) -> np.ndarray:
-    """The crop at half the size (in memory only; the screenshot is not changed)."""
+SMALLER = (1 / 2, 2 / 5, 1 / 3)   # sizes a missed row is read at again, in this order
+
+
+def _shrink(crop: np.ndarray, factor: float) -> np.ndarray:
+    """The crop at ``factor`` of its size (in memory only; the screenshot is not changed)."""
     h, w = crop.shape[:2]
-    return np.asarray(Image.fromarray(crop.astype(np.uint8)).resize((max(1, w // 2), max(1, h // 2)),
-                                                                       Image.Resampling.BOX))
+    return np.asarray(Image.fromarray(crop.astype(np.uint8)).resize(
+        (max(1, round(w * factor)), max(1, round(h * factor))), Image.Resampling.BOX))
 
 
 def _good(line: Line, min_conf: float) -> bool:
@@ -308,7 +311,7 @@ def build_chat(cap: Capture, engine, top: int | None = None, bottom: int | None 
         else:
             chosen = members
         got: list[tuple[float, Line, float, float]] = []  # (gy mid, line, gy0, gy1)
-        halved_ids: set[int] = set()  # lines read at half size
+        halved_ids: set[int] = set()  # lines read at a smaller size
         for a in (chosen if engine is not None else []):
             k, b, _, g0, _ = inst[a]
             crop = bands[k][b.y0:b.y1, b.x0:b.x1]
@@ -388,7 +391,7 @@ def build_chat(cap: Capture, engine, top: int | None = None, bottom: int | None 
             missed, halved = _read_missed(engine, inner, bg, scale, lines, min_conf, 0.08 * W)
             lines += missed
             smaller = halved
-        smaller = {(l.y0, l.y1) for l in smaller}  # rows read at half size
+        smaller = {(l.y0, l.y1) for l in smaller}  # rows read at a smaller size
         lines = [Line(l.text, l.conf, l.x0 + cx0 * scale, l.y0, l.x1 + cx0 * scale, l.y1) for l in lines]
         pl = places[k]
         for l in lines:
@@ -637,12 +640,13 @@ def _read_missed(engine, inner: np.ndarray, bg, scale: int, lines: list[Line], m
                  max_h: float, margin: int = 8, pad: int = 0) -> tuple[list[Line], list[Line]]:
     """Rows of text that reading a whole bubble, or the whole strip between
     bubbles, left out. Each row of ink that no read line covers is read once
-    more on its own: at full size, then at half size. Some models (Tesseract's
-    Arabic) read nothing from a row in a larger block, or from text this
-    large. Only a reading that passes ``min_conf`` is kept. Ink taller than
+    more on its own: at full size, then at the ``SMALLER`` sizes until one
+    gives text. Some models (Tesseract's Arabic) read nothing from a row in a
+    larger block, or from text this large, and which smaller size works
+    differs between versions. Only a reading that passes ``min_conf`` is kept. Ink taller than
     ``max_h`` is no line of text (a picture, a sticker) and is left alone.
     Returns the lines, in the coordinates of reading ``inner`` at ``scale``
-    with ``pad``, and the ones among them that were read at half size."""
+    with ``pad``, and the ones among them that were read at a smaller size."""
     rows: dict[tuple[int, int], list[int]] = {}
     for x0, y0, x1, y1 in _ink_lines(inner, bg):  # the pieces of one row form one crop
         r = rows.setdefault((y0, y1), [x0, x1])
@@ -655,14 +659,14 @@ def _read_missed(engine, inner: np.ndarray, bg, scale: int, lines: list[Line], m
         if any(_good(l, min_conf) and (l.y0 - pad) / scale < y1 and (l.y1 - pad) / scale > y0 for l in lines):
             continue
         crop = inner[max(0, y0 - margin):y1 + margin, max(0, x0 - margin):x1 + margin]
-        for half in (False, True):
-            got = [l for l in _join_rows(engine.read(_prep(_halve(crop) if half else crop, bg, scale), block=True))
-                   if _good(l, min_conf)]
+        for factor in (1, *SMALLER):
+            got = [l for l in _join_rows(engine.read(_prep(crop if factor == 1 else _shrink(crop, factor), bg, scale),
+                                                     block=True)) if _good(l, min_conf)]
             if got:
                 line = Line(" ".join(l.text for l in got), float(np.mean([l.conf for l in got])),
                             x0 * scale + pad, y0 * scale + pad, x1 * scale + pad, y1 * scale + pad)
                 found.append(line)
-                if half:
+                if factor != 1:
                     halved.append(line)
                 break
     return found, halved

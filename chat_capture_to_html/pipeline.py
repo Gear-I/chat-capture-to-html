@@ -53,6 +53,7 @@ class Message:
     cut: str = ""                # "top", "bottom" or "top and bottom": that edge of the message is in no screenshot
     captions: list[tuple[int, str]] = field(default_factory=list)  # (shot, UFADE caption) whose text is this message's
     caption_diff: dict[int, int] = field(default_factory=dict)  # shot -> characters the OCR text differs from that caption
+    read_smaller: bool = False   # nothing was read at full size; the text was read from the bubble at half size
 
     @property
     def text(self) -> str:
@@ -106,6 +107,13 @@ def _prep(crop: np.ndarray, fill: tuple[int, int, int], scale: int, pad: int = 1
         gray = np.kron(gray, np.ones((scale, scale), np.uint8))
     bgval = int(np.median(np.concatenate([gray[0], gray[-1], gray[:, 0], gray[:, -1]])))
     return np.pad(gray, pad, constant_values=bgval)
+
+
+def _halve(crop: np.ndarray) -> np.ndarray:
+    """The crop at half the size (in memory only; the screenshot is not changed)."""
+    h, w = crop.shape[:2]
+    return np.asarray(Image.fromarray(crop.astype(np.uint8)).resize((max(1, w // 2), max(1, h // 2)),
+                                                                       Image.Resampling.BOX))
 
 
 def _good(line: Line, min_conf: float) -> bool:
@@ -300,11 +308,17 @@ def build_chat(cap: Capture, engine, top: int | None = None, bottom: int | None 
         else:
             chosen = members
         got: list[tuple[float, Line, float, float]] = []  # (gy mid, line, gy0, gy1)
+        read_smaller = False
         for a in (chosen if engine is not None else []):
             k, b, _, g0, _ = inst[a]
             crop = bands[k][b.y0:b.y1, b.x0:b.x1]
             lines = _join_rows(engine.read(_prep(crop, b.color, scale, outside=b.outside), block=True))
-            for l in lines:
+            plain = crop.copy()
+            if b.outside is not None:
+                plain[b.outside] = b.color  # rounded corners and neighbours are not ink
+            missed, halved = _read_missed(engine, plain, b.color, scale, lines, min_conf * 0.6, 0.08 * W, pad=12)
+            read_smaller = read_smaller or halved
+            for l in lines + missed:
                 if not _good(l, min_conf * 0.6):
                     continue
                 ly0 = (l.y0 - 12) / scale
@@ -326,7 +340,8 @@ def build_chat(cap: Capture, engine, top: int | None = None, bottom: int | None 
                       color=tuple(int(v) for v in np.median(colors, axis=0)),
                       lines=[g[1].text for g in kept],
                       conf=float(np.mean([g[1].conf for g in kept])) if kept else 0.0,
-                      sources=sources, text_from=sorted({idx[inst[a][0]] for a in chosen}))
+                      sources=sources, text_from=sorted({idx[inst[a][0]] for a in chosen}),
+                      read_smaller=read_smaller and bool(kept))
         # Is each end of the message in some screenshot? One of the pieces that
         # reach furthest up (down) must show where the bubble ends. A message
         # taller than the screen, which UFADE's scrolling can jump past, may
@@ -367,8 +382,13 @@ def build_chat(cap: Capture, engine, top: int | None = None, bottom: int | None 
         if engine is None:
             lines = [Line("", 0.0, x0 * scale, y0 * scale, x1 * scale, y1 * scale)
                      for x0, y0, x1, y1 in _ink_lines(inner, bg)]
+            smaller = []
         else:
             lines = _join_rows(engine.read(_prep(inner, bg, scale, pad=0), block=False))
+            missed, halved = _read_missed(engine, inner, bg, scale, lines, min_conf, 0.08 * W)
+            lines += missed
+            smaller = missed if halved else []
+        smaller = {(l.y0, l.y1) for l in smaller}  # rows read at half size
         lines = [Line(l.text, l.conf, l.x0 + cx0 * scale, l.y0, l.x1 + cx0 * scale, l.y1) for l in lines]
         pl = places[k]
         for l in lines:
@@ -394,10 +414,12 @@ def build_chat(cap: Capture, engine, top: int | None = None, bottom: int | None 
                         dup.text_from, dup.views = [idx[k]], [src]
                 elif l.conf > dup.conf:
                     dup.lines, dup.conf, dup.text_from = [l.text], l.conf, [idx[k]]
+                    dup.read_smaller = (l.y0, l.y1) in smaller
                 continue
             metas.append(Message("meta", pl.segment, g0, g1, x0, x1, side="center",
                                  lines=[l.text] if engine is not None else [], conf=l.conf,
-                                 sources=[src], text_from=[idx[k]], views=[src] if engine is None else []))
+                                 sources=[src], text_from=[idx[k]], views=[src] if engine is None else [],
+                                 read_smaller=(l.y0, l.y1) in smaller))
 
     # ------------------------------------------------ order, segments, extras
     deltas = [p.y - places[p.matched_with].y for p in places if p.matched_with is not None]
@@ -609,6 +631,38 @@ def _inside_picture(b: Bubble, boxes, top: int, band: np.ndarray, bg) -> bool:
                for x0, y0, x1, y1 in boxes):
         return False
     return not _surrounded_by_background(b, band, bg)
+
+
+def _read_missed(engine, inner: np.ndarray, bg, scale: int, lines: list[Line], min_conf: float,
+                 max_h: float, margin: int = 8, pad: int = 0) -> tuple[list[Line], bool]:
+    """Rows of text that reading a whole bubble, or the whole strip between
+    bubbles, left out. Each row of ink that no read line covers is read once
+    more on its own: at full size, then at half size. Some models (Tesseract's
+    Arabic) read nothing from a row in a larger block, or from text this
+    large. Only a reading that passes ``min_conf`` is kept. Ink taller than
+    ``max_h`` is no line of text (a picture, a sticker) and is left alone.
+    Returns the lines, in the coordinates of reading ``inner`` at ``scale``
+    with ``pad``, and whether any was read at half size."""
+    rows: dict[tuple[int, int], list[int]] = {}
+    for x0, y0, x1, y1 in _ink_lines(inner, bg):  # the pieces of one row form one crop
+        r = rows.setdefault((y0, y1), [x0, x1])
+        r[0], r[1] = min(r[0], x0), max(r[1], x1)
+    found, halved = [], False
+    for (y0, y1), (x0, x1) in sorted(rows.items()):
+        if y1 - y0 > max_h:
+            continue
+        if any(_good(l, min_conf) and (l.y0 - pad) / scale < y1 and (l.y1 - pad) / scale > y0 for l in lines):
+            continue
+        crop = inner[max(0, y0 - margin):y1 + margin, max(0, x0 - margin):x1 + margin]
+        for half in (False, True):
+            got = [l for l in _join_rows(engine.read(_prep(_halve(crop) if half else crop, bg, scale), block=True))
+                   if _good(l, min_conf)]
+            if got:
+                found.append(Line(" ".join(l.text for l in got), float(np.mean([l.conf for l in got])),
+                                  x0 * scale + pad, y0 * scale + pad, x1 * scale + pad, y1 * scale + pad))
+                halved = halved or half
+                break
+    return found, halved
 
 
 def _ink_lines(band: np.ndarray, bg: tuple[int, int, int]) -> list[tuple[int, int, int, int]]:

@@ -22,7 +22,7 @@ from pathlib import Path
 
 from . import __version__
 
-EXPORT_VERSION = "1.0"
+EXPORT_VERSION = "1.1"   # 1.1: marks.read_at_half_size
 LOW_CONF = 60  # OCR confidence below which a message is marked, in the report and the export
 
 
@@ -75,6 +75,7 @@ def records(res) -> list[dict]:
                 "seen_in_fewer_screenshots": getattr(m, "doubt", "") or None,
                 "cut_off": getattr(m, "cut", "") or None,
                 "differs_from_caption": any(diffs.values()),
+                "read_at_half_size": bool(getattr(m, "read_smaller", False)),
             },
             "captions": [{"screenshot": si + 1, "text": c, "differs_by_characters": diffs.get(si)}
                          for si, c in getattr(m, "captions", [])],
@@ -102,7 +103,7 @@ def to_json(res, report: Path) -> bytes:
 CSV_COLUMNS = ["number", "id", "kind", "side", "name_read_from_screenshot", "text", "time_read_from_bubble",
                "ocr_confidence", "low_ocr_confidence", "gap_before", "screenshots", "text_read_from_file",
                "text_read_from_sha256", "text_read_from_check", "id_from_file", "id_from_sha256", "id_from_box",
-               "seen_in_fewer_screenshots", "cut_off", "differs_from_caption", "captions"]
+               "seen_in_fewer_screenshots", "cut_off", "differs_from_caption", "captions", "read_at_half_size"]
 
 
 def _cell(v) -> str:
@@ -136,6 +137,7 @@ def to_csv(res) -> bytes:
             r["marks"]["seen_in_fewer_screenshots"], r["marks"]["cut_off"], r["marks"]["differs_from_caption"],
             " | ".join(f"#{c['screenshot']} (differs by {_cell(c['differs_by_characters']) or 'not compared'}): {c['text']}"
                        for c in r["captions"]),
+            r["marks"]["read_at_half_size"],
         ]])
     return ("﻿" + buf.getvalue()).encode("utf-8")
 

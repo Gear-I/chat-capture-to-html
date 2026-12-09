@@ -1,0 +1,66 @@
+"""Reading again at half size (issue #82): some OCR models, such as Tesseract's
+Arabic data, read nothing from a row of text at screenshot size. Such a row is
+read again on its own, at full size and then at half size, and the message
+says so. A stand-in engine that reads only small images shows the logic."""
+
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+import make_fixture  # noqa: E402
+
+from chat_capture_to_html.capture import load_capture  # noqa: E402
+from chat_capture_to_html.export import records, to_csv  # noqa: E402
+from chat_capture_to_html.ocr import Line  # noqa: E402
+from chat_capture_to_html.pipeline import build_chat  # noqa: E402
+from chat_capture_to_html.report import HALF_NOTE, coverage_counts, render  # noqa: E402
+
+
+class _SmallOnly:
+    """Reads "text" from an image no taller than ``limit`` pixels, nothing from a larger one."""
+    name, warnings = "stand-in", []
+
+    def __init__(self, limit):
+        self.limit = limit
+
+    def describe(self):
+        return "stand-in OCR"
+
+    def setup(self):
+        return []
+
+    def read(self, gray, block=True):
+        h, w = gray.shape[:2]
+        return [Line("text", 90.0, 12, 12, max(13, w - 12), max(13, h - 12))] if h <= self.limit else []
+
+
+def test_rows_read_only_at_half_size_are_kept_and_marked(tmp_path):
+    folder = make_fixture.make(tmp_path, "imessage", corrupt=False)
+    expected = json.loads((tmp_path / "expected_imessage.json").read_text(encoding="utf-8"))
+    res = build_chat(load_capture(folder), _SmallOnly(70))   # a row is 50-90 px high at full size, under 70 at half
+    bubbles = [m for m in res.messages if m.kind == "bubble"]
+    assert [m.side for m in res.messages] == [e["side"] for e in expected]   # nothing lost, nothing added
+    assert all(m.lines and m.lines[0] != "[no text recognised — open the screenshot]" for m in bubbles)
+    assert all(m.read_smaller for m in bubbles)
+    page = render(res, tmp_path / "r.html", "Me", "Them")
+    assert page.count(HALF_NOTE) == sum(1 for m in res.messages if m.read_smaller)
+    assert coverage_counts(res)["read_at_half_size"] == [n for n, m in enumerate(res.messages, 1) if m.read_smaller]
+    assert all(r["marks"]["read_at_half_size"] for r in records(res) if r["kind"] == "message")
+    header = to_csv(res).decode("utf-8-sig").splitlines()[0].split(",")
+    assert header[-1] == "read_at_half_size"
+
+
+def test_text_read_at_full_size_is_not_marked(tmp_path):
+    folder = make_fixture.make(tmp_path, "imessage", corrupt=False)
+    res = build_chat(load_capture(folder), _SmallOnly(10_000))  # reads everything at once
+    assert res.messages and not any(m.read_smaller for m in res.messages)
+    assert HALF_NOTE not in render(res, tmp_path / "r.html", "Me", "Them")
+
+
+def test_nothing_read_at_any_size_stays_unread(tmp_path):
+    folder = make_fixture.make(tmp_path, "imessage", corrupt=False)
+    res = build_chat(load_capture(folder), _SmallOnly(0))
+    bubbles = [m for m in res.messages if m.kind == "bubble"]
+    assert bubbles and all(m.lines == ["[no text recognised — open the screenshot]"] for m in bubbles)
+    assert not any(m.read_smaller for m in res.messages)

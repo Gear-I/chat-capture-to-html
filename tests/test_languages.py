@@ -1,7 +1,7 @@
 """OCR per language (issue #48) and right-to-left text in the report (#47).
 
 The language tests read invented chats in German, French, Spanish, Russian,
-Portuguese, Italian, Dutch, Ukrainian, Hebrew and Hindi with Tesseract and measure the character error rate. They show the
+Portuguese, Italian, Dutch, Ukrainian, Hebrew, Hindi and Arabic with Tesseract and measure the character error rate. They show the
 logic works on synthetic screenshots in a clean font (CLAUDE.md 5), not how
 well real chats in these languages are read."""
 
@@ -43,7 +43,14 @@ def _special(text: str) -> set[str]:
     return {c for c in EMOJI.sub("", text) if ord(c) > 127 and unicodedata.category(c)[0] in "LP"}
 
 
-@pytest.mark.parametrize("code", ["deu", "fra", "spa", "rus", "por", "ita", "nld", "ukr", "heb", "hin"])
+# Arabic is read with its own data only: with English added, Tesseract reads some Arabic words as Latin
+# letters. Its limit is above what was measured (#82): Tesseract's Arabic data reads the Arabic comma as ","
+# or "." and drops some final full stops and letters; at most 3 % for every other language.
+LANGS = {"ara": "ara"}
+LIMITS = {"ara": 0.06}  # measured 3.2 % with Tesseract 5.3.4 and 5.5.0
+
+
+@pytest.mark.parametrize("code", ["deu", "fra", "spa", "rus", "por", "ita", "nld", "ukr", "heb", "hin", "ara"])
 def test_chat_in_each_language_is_read(tmp_path, code):
     if code not in INSTALLED:
         pytest.skip(f"Tesseract language data '{code}' not installed")
@@ -51,14 +58,14 @@ def test_chat_in_each_language_is_read(tmp_path, code):
         pytest.skip(f"no font installed that can draw the '{code}' test chat")
     folder = make_fixture.make(tmp_path, "imessage", corrupt=False, language=code)
     expected = json.loads((tmp_path / "expected_imessage.json").read_text(encoding="utf-8"))
-    res = build_chat(load_capture(folder), TesseractOcr(lang=f"{code}+eng"))
+    res = build_chat(load_capture(folder), TesseractOcr(lang=LANGS.get(code, f"{code}+eng")))
     assert not res.warnings
     assert [m.side for m in res.messages] == [e["side"] for e in expected]   # every message, on its side
     want = [EMOJI.sub("", e["text"]) for e in expected]                       # emoji are not recognised (README)
     got = [" ".join(m.lines) for m in res.messages]
     errors = sum(_distance(EMOJI.sub("", g).replace("[]", ""), w) for g, w in zip(got, want))
     cer = errors / sum(len(w) for w in want)
-    assert cer <= MAX_CER, f"{code}: character error rate {cer:.1%}"
+    assert cer <= LIMITS.get(code, MAX_CER), f"{code}: character error rate {cer:.1%}"
     # every occurrence of a letter beyond ASCII (ä, é, ñ, ¿, ё, Cyrillic ...) counts, message by message
     needed = kept = 0
     for g, w in zip(got, want):

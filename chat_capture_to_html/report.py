@@ -109,6 +109,7 @@ def render(res: ChatResult, out_path: Path, me: str, them: str, manifest: tuple[
         if m.kind == "meta":
             rows.append(f'<div class="meta{" doubt" if m.doubt else ""}" id="m{n}" data-id="{mid}"><span class="t"{rtl}>{text}</span>'
                         f'<span class="refs">{src_links} <code class="mid" title="message ID">{mid}</code></span>'
+                        + (f'<div class="foot">{SMALLER_NOTE}</div>' if getattr(m, "read_smaller", False) else "")
                         + (f'<div class="foot doubtnote">&#9888; {e(m.doubt)}</div>' if m.doubt else "")
                         + '</div>')
             continue
@@ -128,6 +129,7 @@ def render(res: ChatResult, out_path: Path, me: str, them: str, manifest: tuple[
             f'<div class="foot">{hash_line}</div>'
             + (f'<div class="foot doubtnote">&#9888; {e(m.doubt)}</div>' if m.doubt else "")
             + (f'<div class="foot doubtnote">&#9888; {e(_cut_note(m.cut))}</div>' if getattr(m, "cut", "") else "")
+            + (f'<div class="foot">{SMALLER_NOTE}</div>' if getattr(m, "read_smaller", False) else "")
             + "".join(f'<div class="caption">UFADE accessibility caption with screenshot '
                       f'<a href="{e(hrefs[si])}" data-shot="{si}">#{si + 1}</a>: \u201c<bdi>{e(c)}</bdi>\u201d</div>'
                       + _caption_check(getattr(m, "caption_diff", {}).get(si))
@@ -316,6 +318,10 @@ document.addEventListener('keydown',ev=>{{if(ev.key==='Escape')lb.classList.remo
 """
 
 
+SMALLER_NOTE = ("Part of this text was read again at a smaller size (half size or less): OCR read nothing "
+                "from it at full size (this happens with some languages, such as Arabic). "
+                "Check it against the screenshot.")
+
 CAPTION_NOTE = (" The “accessibility caption of the focused element” is what UFADE recorded in the .case.json "
                 "for the element it moved the focus to before that screenshot, as iOS describes it, in the "
                 "device's language. It is shown as UFADE wrote it, as a reading aid: it is not read from the "
@@ -347,6 +353,7 @@ def coverage_counts(res) -> dict:
         "seen_in_fewer_screenshots": [n for n, m in numbered if getattr(m, "doubt", "")],
         "cut_off": [n for n, m in bubbles if getattr(m, "cut", "")],
         "differing_from_caption": [n for n, m in bubbles if any(getattr(m, "caption_diff", {}).values())],
+        "read_at_smaller_size": [n for n, m in numbered if getattr(m, "read_smaller", False)],
         # None when no text was read (--no-ocr): there is no confidence to judge
         "low_ocr_confidence": [n for n, m in bubbles if m.lines and m.conf < LOW_CONF] if res.text_read else None,
     }
@@ -376,6 +383,7 @@ def _coverage(res, shots, e) -> str:
             ("seen in fewer screenshots than show their place", c["seen_in_fewer_screenshots"]),
             ("cut off at the edge of every screenshot", c["cut_off"]),
             ("differing from their UFADE caption", c["differing_from_caption"]),
+            ("read at a smaller size", c["read_at_smaller_size"]),
         )] + ([f"{len(low)} with low OCR confidence" + links(low)] if low is not None else
               ["no text was read (--no-ocr), so nothing is marked for low reading quality"]))),
     ]
